@@ -1,0 +1,52 @@
+export type TickType = "notification" | "decision" | "progress";
+export type Priority = "normal" | "high" | "urgent";
+export type Topic = { name: string; description: string; created_at: string };
+
+export type Ticker = { id: string; name: string; description: string; key_prefix: string; allowed_types: TickType[]; topics_restricted: boolean; allowed_topics: string[]; created_at: string; revoked_at?: string };
+export type ProgressDetails = {
+  external_id: string;
+  parent_id?: string;
+  progress_type: "raw" | "percentage";
+  raw_total?: number;
+  raw_current?: number;
+  percentage: number;
+  allocation?: number;
+  sequence: number;
+  status: "ongoing" | "completed" | "failed";
+  inactivity_timeout_seconds: number;
+  last_activity_at: string;
+  acknowledged: boolean;
+  children?: ProgressTick[];
+};
+export type DecisionDetails = {
+  request_id: string;
+  await: boolean;
+  timeout_seconds?: number;
+  deadline_at: string;
+  options: { id: string; label: string }[];
+  default_option: string | null;
+  status: "awaiting_decision" | "chosen" | "timed_out" | "cancelled";
+  selected_option: string | null;
+  resolved_by: string | null;
+  resolution_reason: string | null;
+  resolved_at: string | null;
+  audit: { event: string; actor: string; option_id: string | null; at: string }[];
+};
+type TickBase = { id: string; event_sequence: number; ticker_id: string; ticker_name: string; title: string; message?: string; image_url?: string; priority: Priority; topics?: string[]; url?: string; created_at: string; updated_at: string };
+export type ProgressTick = TickBase & { type: "progress"; progress: ProgressDetails; decision?: never };
+export type DecisionTick = TickBase & { type: "decision"; decision: DecisionDetails; progress?: never };
+export type NotificationTick = TickBase & { type: "notification"; progress?: never; decision?: never };
+export type Tick = ProgressTick | DecisionTick | NotificationTick;
+export type FeedDateRange = { from?: string; until?: string };
+export type FeedSnapshot = {
+  history_revision: number;
+  filter_key: string;
+  event_sequence: number;
+  items: Tick[];
+  active: ProgressTick[];
+  decisions: DecisionTick[];
+  next_cursor: string;
+  date_ranges: FeedDateRange[] | null;
+  time_zone: string;
+  failed_cutoff: string;
+};

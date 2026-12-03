@@ -1,0 +1,126 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  go:
+    name: Go checks and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Validate VERSION
+        run: |
+          raw_version=$(tr -d ' \t\r\n' < VERSION)
+          base_version=${raw_version%%+*}
+          printf '%s\n' "$base_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            printf 'Unformatted Go files:\n%s\n' "$unformatted" >&2
+            exit 1
+          fi
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run Go tests with race detector
+        run: go test -race -count=1 ./...
+
+  web:
+    name: Web checks, tests, and dist parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm --prefix web ci
+
+      - name: Run web tests
+        run: npm --prefix web test
+
+      - name: Typecheck and build dashboard
+        run: npm --prefix web run build
+
+      - name: Verify embedded dist parity
+        run: |
+          git diff --exit-code -- internal/server/web/dist
+          test -z "$(git status --porcelain -- internal/server/web/dist)"
+
+  tag-and-release:
+    name: Tag and open draft release
+    needs: [go, web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tag commit and open draft release when VERSION is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          raw_version=$(tr -d ' \t\r\n' < VERSION)
+          release_version=${raw_version%%+*}
+          if ! printf '%s\n' "$release_version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'; then
+            printf 'Invalid VERSION: %s\n' "$raw_version" >&2
+            exit 1
+          fi
+          tag="v${release_version}"
+
+          if [ -n "$(git ls-remote --tags origin "refs/tags/${tag}")" ]; then
+            printf 'Tag %s already exists on origin; skipping tag and release creation.\n' "$tag"
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" -m "Release $tag" "$GITHUB_SHA"
+          git push origin "refs/tags/$tag"
+
+          if gh release view "$tag" >/dev/null 2>&1; then
+            printf 'Release %s already exists; skipping.\n' "$tag"
+            exit 0
+          fi
+
+          prerelease_flag=''
+          case "$release_version" in
+            *-*) prerelease_flag='--prerelease' ;;
+          esac
+
+          gh release create "$tag" \
+            --draft \
+            --verify-tag \
+            --title "$tag" \
+            --generate-notes \
+            --notes "Container image: \`ghcr.io/micazi/tickify-os:${release_version}\`" \
+            $prerelease_flag

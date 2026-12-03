@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="20" role="img" aria-label="Docker Compose">
+  <title>Docker Compose</title>
+  <clipPath id="rounded"><rect width="108" height="20" rx="3"/></clipPath>
+  <g clip-path="url(#rounded)">
+    <rect width="108" height="20" fill="#34383d"/>
+    <rect x="49" width="59" height="20" fill="#1758ab"/>
+  </g>
+  <g fill="#fff" font-family="Verdana, sans-serif" font-size="11" text-anchor="middle">
+    <text x="24.5" y="14">Docker</text>
+    <text x="78.5" y="14">Compose</text>
+  </g>
+</svg>

@@ -1,0 +1,19 @@
+# Send only the dashboard and Go build inputs.
+**
+!go.mod
+!go.sum
+!VERSION
+!cmd/
+!cmd/**
+!internal/
+!internal/**
+!web/
+!web/**
+
+**/node_modules
+.local/
+**/tickify.db*
+web/test/
+internal/server/web/dist/
+**/*.env
+**/.env.*

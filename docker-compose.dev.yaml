@@ -1,0 +1,23 @@
+name: tickify
+services:
+  tickify:
+    container_name: "tickify"
+    build: .
+    environment:
+      HOST: "${HOST:-0.0.0.0}"
+      PORT: "${PORT:-8080}"
+      ENABLE_EMBEDDED_DASHBOARD: "${ENABLE_EMBEDDED_DASHBOARD:-true}"
+      EXTERNAL_DASHBOARD_URL: "${EXTERNAL_DASHBOARD_URL:-}"
+      DATA_DIR: "${DATA_DIR:-/data}"
+      ADMIN_USER: "${ADMIN_USER:?Set ADMIN_USER in .env}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}"
+      SECRET_KEY: "${SECRET_KEY:?Set SECRET_KEY in .env}"
+      SERVER_TITLE: "${SERVER_TITLE:-}"
+      IS_REVERSE_PROXIED: "${IS_REVERSE_PROXIED:-false}"
+      RATE_LIMIT_ADMIN_LOGIN: "${RATE_LIMIT_ADMIN_LOGIN:-true}"
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
+      LOG_FORMAT: "${LOG_FORMAT:-json}"
+    ports:
+      - "8080:${PORT:-8080}"
+    volumes:
+      - ./data:/data

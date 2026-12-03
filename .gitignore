@@ -1,0 +1,12 @@
+# Runtime configuration and local data
+*.env
+!.env.example
+.local/
+*.db
+*.db-wal
+*.db-shm
+web/node_modules/
+.vite/
+.DS_Store
+
+

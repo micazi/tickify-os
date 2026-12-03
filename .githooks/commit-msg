@@ -1,0 +1,81 @@
+#!/bin/sh
+set -eu
+
+if [ $# -lt 1 ] || [ ! -f "$1" ]; then
+	printf 'commit-msg: missing commit message file\n' >&2
+	exit 2
+fi
+
+subject=$(head -n 1 "$1" | tr -d '\r')
+
+case "$subject" in
+	'Merge '*|'Revert "'*|'fixup! '*|'squash! '*)
+		exit 0
+		;;
+esac
+
+case "$subject" in
+	release:*)
+		if ! printf '%s\n' "$subject" | grep -Eq '^release: [0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(: .+)?$'; then
+			printf "commit-msg: invalid release commit subject '%s'\n" "$subject" >&2
+			printf 'Expected: release: <semver> or release: <semver>: <message>\n' >&2
+			exit 1
+		fi
+
+		rest=${subject#release: }
+		case "$rest" in
+			*': '*)
+				rel_ver=${rest%%: *}
+				;;
+			*)
+				rel_ver=$rest
+				;;
+		esac
+
+		repo_root=$(git rev-parse --show-toplevel)
+		cd "$repo_root"
+
+		if ! git cat-file -e :VERSION 2>/dev/null; then
+			printf 'commit-msg: VERSION must be staged before committing a release.\n' >&2
+			exit 1
+		fi
+		if ! git diff --quiet -- VERSION; then
+			printf 'commit-msg: VERSION has unstaged changes. Stage VERSION first (git add VERSION).\n' >&2
+			exit 1
+		fi
+
+		raw_version=$(git show ':VERSION' | tr -d ' \t\r\n')
+		version_base=${raw_version%%+*}
+		if [ "$version_base" != "$rel_ver" ]; then
+			printf "commit-msg: release version '%s' does not match staged VERSION '%s' (base '%s'). Update and stage VERSION first.\n" "$rel_ver" "$raw_version" "$version_base" >&2
+			exit 1
+		fi
+
+		changelog_file="$repo_root/CHANGELOG.md"
+		already_present=0
+		if [ -f "$changelog_file" ]; then
+			while IFS= read -r line || [ -n "$line" ]; do
+				line=$(printf '%s' "$line" | tr -d '\r')
+				case "$line" in
+					"## ${rel_ver}"|"## ${rel_ver}: "*)
+						already_present=1
+						break
+						;;
+				esac
+			done < "$changelog_file"
+		fi
+
+		if [ "$already_present" -eq 0 ] && [ -f "$changelog_file" ] && ! git diff --quiet -- CHANGELOG.md; then
+			printf 'commit-msg: CHANGELOG.md has unstaged changes; stage or stash them before creating a release commit.\n' >&2
+			exit 1
+		fi
+
+		exit 0
+		;;
+esac
+
+if ! printf '%s\n' "$subject" | grep -Eq '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z][a-z0-9-]*\))?!?: .+'; then
+	printf 'commit-msg: invalid Conventional Commit subject: %s\n' "$subject" >&2
+	printf 'Expected: <type>(<scope>): <description> (types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert) or release: <semver>\n' >&2
+	exit 1
+fi

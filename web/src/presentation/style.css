@@ -1,0 +1,455 @@
+@import "@fontsource/montserrat/400.css";
+@import "@fontsource/montserrat/500.css";
+@import "@fontsource/montserrat/600.css";
+@import "@fontsource/montserrat/700.css";
+@import "@fontsource/montserrat/800.css";
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "./styles/tickify-theme.css";
+@import "./styles/utilities.css";
+@import "./components/ui/field.css";
+@import "./styles/toasts.css";
+
+@layer base {
+  @import "./styles/base.css";
+}
+
+:root {
+  font-family: Montserrat, Tahoma, ui-sans-serif, system-ui, sans-serif;
+  font-synthesis: none;
+  --tickify-font-display: Montserrat, Tahoma, sans-serif;
+  --tickify-ease: cubic-bezier(.22, 1, .36, 1);
+  --tickify-hover-duration: 120ms;
+}
+
+html { scroll-behavior: smooth; }
+body { min-width: 0; background: var(--background); color: var(--foreground); }
+/* In the base layer so component size classes (text-sm, text-xs) can set the size of controls. */
+@layer base { button, input, select, textarea { font: inherit; } }
+button, a, input, summary { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+::selection { background: #e5e5e5; color: #171717; }
+::selection { background: var(--primary); color: var(--primary-foreground); }
+
+.font-display { font-family: var(--tickify-font-display); }
+.tickify-shell {
+  min-height: 100dvh;
+  padding: clamp(12px, 2vw, 28px) clamp(12px, 3vw, 44px) 64px;
+}
+.tickify-topbar, .tickify-workspace {
+  max-width: var(--tickify-layout-width, 1280px);
+  min-width: 0;
+  margin-inline: auto;
+}
+.tickify-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 10px clamp(12px, 2vw, 24px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+.tickify-topbar-brand { min-width: 0; text-align: left; }
+.tickify-topbar-brand .tickify-logo { width: auto; height: 48px; }
+.tickify-topbar-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; }
+.tickify-topbar-nav { display: flex; flex-wrap: wrap; gap: 4px; }
+.tickify-theme-button { margin-inline-start: 4px; }
+.tickify-nav-link { min-height: 40px; }
+.tickify-nav-link[aria-current="page"] { background: var(--secondary); color: var(--foreground); }
+@media (hover: hover) {
+  .tickify-nav-link[aria-current="page"]:not(:disabled, [disabled], [data-disabled], [aria-disabled="true"]):hover {
+    background-color: color-mix(in srgb, var(--secondary) 94%, var(--foreground));
+  }
+}
+.tickify-workspace { padding-block-start: clamp(24px, 3vw, 44px); }
+/* Signed-in pages sit directly on the canvas, aligned with the top bar's content; cards inside carry the grouping. */
+.tickify-workspace[data-page] { padding: clamp(24px, 2.6vw, 36px) clamp(12px, 2vw, 24px) 0; }
+.z-button:focus-visible {
+  border-color: transparent;
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+.z-button-variant-outline:focus-visible { border-color: var(--border); }
+.tickify-page-heading { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+/* DESIGN_SYSTEM.md page title: 32 px / 700, the bottom of the 32–48 px range. */
+.tickify-page-heading h1 { font-size: 2rem; line-height: 1.1; letter-spacing: -.035em; }
+.tickify-page-heading p { max-width: 65ch; font-size: .875rem; }
+.tickify-login-card { width: min(100%, 450px); margin: max(10vh, 40px) auto 0; box-shadow: 0 24px 80px -48px #00345F80; }
+.tickify-login-legal { width: min(100%, 450px); margin: 14px auto 0; text-align: center; font-size: .75rem; line-height: 1.5; }
+.tickify-login-legal a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.tickify-login-legal a:hover { color: var(--foreground); }
+.tickify-about-facts { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px 16px; font-size: .875rem; }
+.tickify-about-facts dt { color: var(--muted-foreground); }
+.tickify-about-facts dd { margin: 0; min-width: 0; }
+.tickify-muted { color: var(--muted-foreground); }
+/* Zaidan's success/warning/info "light" badges paint the solid role colour; tint them like destructive-light so
+   High never out-weighs Urgent. */
+.z-badge-variant-success-light, .z-badge-variant-warning-light, .z-badge-variant-info-light {
+  border-color: color-mix(in srgb, var(--tickify-badge-role) 22%, transparent);
+  background: color-mix(in srgb, var(--tickify-badge-role) 11%, transparent);
+  color: var(--tickify-badge-role);
+}
+.z-badge-variant-success-light { --tickify-badge-role: var(--success); }
+.z-badge-variant-warning-light { --tickify-badge-role: var(--warning); }
+.z-badge-variant-info-light { --tickify-badge-role: var(--info); }
+/* Solid destructive emphasis for Urgent and for confirm buttons of irreversible actions. */
+.tickify-danger { border-color: transparent; background: var(--destructive); color: var(--destructive-foreground); --button-hover-background: color-mix(in srgb, var(--destructive) 88%, black); }
+.dark .tickify-danger { --button-hover-background: color-mix(in srgb, var(--destructive) 88%, white); }
+.tickify-danger:focus-visible { border-color: transparent; }
+.tickify-eyebrow { color: var(--secondary-foreground); font-size: .75rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+.tickify-setup-panel { border-top: 3px solid var(--primary); }
+.tickify-admin {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.tickify-admin-nav {
+  width: 100%;
+  height: auto;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 4px;
+  padding: 0;
+  background: transparent;
+}
+.tickify-admin-tab {
+  min-height: 44px;
+  height: auto;
+  flex: none;
+  justify-content: flex-start;
+  padding-inline: 12px;
+  border: 0;
+  color: var(--muted-foreground);
+  transition: background-color var(--tickify-hover-duration) var(--tickify-ease), color var(--tickify-hover-duration) var(--tickify-ease);
+}
+.tickify-admin-tab[data-selected] { background: var(--secondary); color: var(--foreground); box-shadow: none; }
+@media (hover: hover) {
+  .tickify-admin-tab:not(:disabled, [disabled], [data-disabled], [aria-disabled="true"]):hover {
+    background-color: color-mix(in srgb, currentColor 6%, transparent);
+  }
+  .tickify-admin-tab[data-selected]:not(:disabled, [disabled], [data-disabled], [aria-disabled="true"]):hover {
+    background-color: color-mix(in srgb, var(--secondary) 94%, var(--foreground));
+  }
+}
+.tickify-admin-tab:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.tickify-admin-pane { display: grid; gap: 12px; min-width: 0; }
+.tickify-admin-pane[hidden] { display: none; }
+.tickify-admin-stack { display: grid; }
+.tickify-admin-section { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.tickify-admin-section:has(~ .tickify-admin-section) { border-block-end: 1px solid var(--border); }
+.tickify-admin-section h2 { letter-spacing: -.025em; }
+.tickify-admin-section h2 + p { margin-block-start: .15rem; }
+.tickify-admin-section h2 + div > p { margin-block-start: .15rem; }
+.tickify-admin-section form, .tickify-admin-section > div { max-width: 720px; }
+.tickify-width-slider { min-height: 36px; }
+.tickify-width-slider [data-slot="slider-track"] { height: 6px; background: var(--secondary); }
+.tickify-width-slider [data-slot="slider-range"] { background: var(--foreground); }
+.tickify-width-slider [data-slot="slider-thumb"] {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--foreground);
+  background: var(--card);
+  box-shadow: none;
+}
+.tickify-width-slider [data-slot="slider-thumb"]:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}
+[data-slot="button"] { padding-inline: 1rem; }
+[data-slot="button"][data-size="sm"] { padding-inline: .8rem; }
+[data-slot="button"][data-size="xs"] { padding-inline: .65rem; }
+[data-slot="button"][data-size^="icon"] { padding-inline: 0; }
+.tickify-color-swatch {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--field-height);
+  height: var(--field-height);
+  overflow: hidden;
+  border: var(--field-border-width) solid var(--field-border);
+  border-radius: 50%;
+}
+.tickify-color-swatch:has(:focus-visible) {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+}
+.tickify-color-picker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+}
+.tickify-logo-dropzone {
+  display: grid;
+  min-height: 148px;
+  place-items: center;
+  border: 1px dashed var(--input);
+  border-radius: var(--radius);
+  padding: 1rem;
+}
+/* R.012 Feed, following the "Tickify Feed Rework" mockup: a toolbar, then Needs you, Running and History.
+   No side rails: state lives in the round mark at the start of each row. */
+.tickify-feed { display: grid; gap: 22px; }
+.tickify-feed-section { display: grid; gap: 8px; min-width: 0; transition: opacity 200ms ease; }
+/* Shown only after a slow snapshot load (see SLOW_FEED_MS); fast loads swap in place. */
+.tickify-feed[data-busy] > .tickify-feed-section { opacity: .55; }
+.tickify-feed-loading { animation: tickify-fade-in 200ms ease both; }
+@keyframes tickify-fade-in { from { opacity: 0; } }
+.tickify-zone-head { display: flex; min-height: 28px; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.tickify-section-heading { display: flex; align-items: baseline; gap: 8px; margin: 0; color: var(--foreground); font-size: .875rem; font-weight: 600; letter-spacing: 0; }
+.tickify-section-heading span { color: var(--muted-foreground); font-size: .78rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tickify-zone-link { height: auto; min-height: 28px; padding: 2px 0; color: var(--muted-foreground); font-size: .8rem; text-decoration: none; }
+.tickify-zone-link:hover { color: var(--foreground); }
+.tickify-running-toggle:not([data-many]) { display: none; }
+.tickify-zone-empty { margin: 0; color: var(--muted-foreground); font-size: .875rem; }
+
+/* Page heading tools: live state, and the phone filter button. */
+.tickify-feed-head-tools { display: flex; align-items: center; gap: 12px; }
+.tickify-live { display: inline-flex; align-items: center; gap: 6px; color: var(--muted-foreground); font-size: .8rem; }
+.tickify-live::before { width: 7px; height: 7px; border-radius: 50%; background: var(--muted-foreground); content: ""; }
+.tickify-live[data-state="live"]::before { background: var(--primary); }
+.tickify-live[data-state="offline"] { color: var(--foreground); }
+.tickify-live[data-state="offline"]::before { background: var(--destructive); }
+
+/* Toolbar */
+.tickify-feed-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tickify-view-switch { gap: 2px; padding: 3px; border-radius: 10px; background: var(--muted); }
+/* Plain muted grey falls just under 4.5:1 on the muted track, so the idle labels mix from the text colour. */
+.tickify-view-option { transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease; height: 32px; gap: 6px; padding-inline: 12px; border-radius: 7px; color: color-mix(in srgb, var(--foreground) 72%, var(--muted)); font-size: .82rem; font-weight: 500; }
+.tickify-view-option[data-pressed] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px color-mix(in srgb, var(--foreground) 14%, transparent); }
+.tickify-view-count { color: inherit; font-size: .72rem; font-variant-numeric: tabular-nums; opacity: .8; }
+.tickify-filter-bar { display: flex; min-width: 0; flex: 1 1 auto; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tickify-search { position: relative; min-width: 0; flex: 0 1 280px; }
+.tickify-search svg { position: absolute; top: 50%; inset-inline-start: 10px; width: 15px; height: 15px; color: var(--muted-foreground); pointer-events: none; transform: translateY(-50%); }
+.tickify-search [data-slot="input"] { height: 38px; padding-inline-start: 32px; }
+.tickify-filter-trigger { height: 38px; gap: 6px; padding-inline: 12px; border-style: dashed; color: color-mix(in srgb, var(--foreground) 72%, var(--background)); font-weight: 500; }
+.tickify-filter-trigger[data-active] { border-style: solid; color: var(--foreground); }
+.tickify-filter-trigger svg { width: 14px; height: 14px; opacity: .7; }
+.tickify-filter-popover { width: min(20rem, calc(100vw - 32px)); gap: 10px; padding: 12px; }
+.tickify-check-list { display: grid; gap: 8px; }
+.tickify-check-options { display: grid; max-height: 15rem; gap: 2px; overflow-y: auto; overscroll-behavior: contain; }
+.tickify-check-option { display: flex; min-width: 0; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 6px; }
+.tickify-check-option:hover { background: var(--muted); }
+.tickify-date-range { display: grid; gap: 10px; }
+.tickify-count { min-width: 1.25rem; padding: 0 .35rem; border-radius: 999px; background: color-mix(in srgb, var(--foreground) 9%, transparent); color: var(--foreground); font-size: .7rem; font-variant-numeric: tabular-nums; line-height: 1.25rem; text-align: center; }
+.tickify-filter-chips { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px; margin: -6px 0 0; padding: 0; list-style: none; }
+.tickify-filter-chip { display: inline-flex; max-width: 18rem; align-items: center; gap: 4px; padding: 3px 4px 3px 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--card); font-size: .8rem; }
+.tickify-filter-chip-remove { width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--muted); color: var(--muted-foreground); }
+.tickify-filter-chip-remove svg { width: 11px; height: 11px; }
+.tickify-clear-all { height: auto; padding: 2px; color: var(--muted-foreground); font-size: .8rem; }
+.tickify-filter-sheet-trigger { display: none; height: 36px; gap: 6px; padding-inline: 12px; }
+.tickify-filter-sheet { max-height: 90dvh; overflow-y: auto; }
+.tickify-filter-sheet-body { display: grid; gap: 18px; }
+.tickify-filter-heading { margin: 0 0 8px; font-size: .8rem; font-weight: 600; }
+.tickify-phone-only { display: none; }
+
+.tickify-inline-error { display: flex; width: fit-content; max-width: min(100%, 40rem); margin-inline: auto; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 12px; padding: 8px 8px 8px 14px; text-align: center; border: 1px solid var(--border); border-radius: 10px; background: var(--card); font-size: .875rem; }
+.tickify-inline-error-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--destructive); }
+
+/* Status marks */
+.tickify-mark { display: grid; width: 20px; height: 20px; flex: none; place-items: center; border-radius: 50%; background: var(--muted); color: var(--muted-foreground); font-size: .7rem; font-weight: 700; line-height: 1; }
+.tickify-mark svg { width: 11px; height: 11px; stroke-width: 3; }
+.tickify-mark[data-state="running"] { background: transparent; color: var(--primary); }
+.tickify-mark[data-state="running"] svg { width: 18px; height: 18px; stroke-width: 2.5; }
+.tickify-mark[data-state="failed"] { background: color-mix(in srgb, var(--destructive) 15%, transparent); color: var(--destructive); }
+.tickify-mark[data-state="done"] { background: color-mix(in srgb, var(--success) 16%, transparent); color: var(--success); }
+.tickify-mark[data-state="note"] { background: color-mix(in srgb, var(--info) 15%, transparent); color: var(--info); }
+.tickify-mark-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.tickify-mark[data-state="decision"] { background: color-mix(in srgb, var(--warning) 20%, transparent); color: color-mix(in srgb, var(--warning) 65%, var(--foreground)); }
+.tickify-priority { flex: none; font-size: .7rem; font-weight: 600; }
+.tickify-priority[data-priority="urgent"] { color: var(--destructive); }
+.tickify-priority[data-priority="high"] { color: color-mix(in srgb, var(--warning) 65%, var(--foreground)); }
+
+/* Needs you */
+.tickify-decision-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 10px; }
+.tickify-decision-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 10px; }
+.tickify-decision-top { display: flex; min-width: 0; align-items: center; gap: 8px; color: var(--muted-foreground); font-size: .78rem; }
+.tickify-due { margin-inline-start: auto; color: var(--muted-foreground); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tickify-due[data-tone="soon"] { color: color-mix(in srgb, var(--warning) 65%, var(--foreground)); }
+.tickify-decision-title { margin: 0; font-size: .875rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.tickify-decision-message { display: -webkit-box; margin: 0; overflow: hidden; color: var(--muted-foreground); font-size: .82rem; line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.tickify-decision-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.tickify-option-default { border-color: var(--foreground); background: var(--foreground); color: var(--background); }
+.tickify-option-default:hover { background: color-mix(in srgb, var(--foreground) 85%, var(--background)); color: var(--background); }
+
+/* Lists */
+.tickify-list { overflow: hidden; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
+.tickify-row-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--border); }
+.tickify-list > .tickify-row-item:last-of-type { border-bottom: 0; }
+.tickify-list:has(.tickify-list-more) > .tickify-row-item:last-of-type { border-bottom: 1px solid var(--border); }
+.tickify-row-item > [data-slot="accordion-header"] { grid-row: 1; grid-column: 2 / 4; min-width: 0; }
+.tickify-row-item > [data-slot="accordion-content"] { grid-column: 1 / -1; }
+.tickify-row-pick { grid-row: 1; grid-column: 1; padding-inline-start: 14px; }
+.tickify-row-action { z-index: 1; grid-row: 1; grid-column: 3; margin-inline-end: 14px; color: var(--destructive); }
+.tickify-row { display: grid; min-width: 0; align-items: center; gap: 12px; padding: 9px 14px; border-radius: 0; font-weight: 400; text-align: start; }
+.tickify-row [data-slot="accordion-trigger-icon"] { display: none; }
+.tickify-row:hover { background: color-mix(in srgb, var(--muted) 55%, transparent); }
+.tickify-row[data-kind="job"] { grid-template-columns: 22px minmax(0, 1fr) minmax(6rem, 180px) 3.25rem 8rem; }
+.tickify-row[data-kind="history"] { grid-template-columns: 22px minmax(0, 1fr) 4rem; padding-block: 8px; }
+.tickify-row-main { display: grid; min-width: 0; gap: 1px; }
+.tickify-row-title { display: flex; min-width: 0; align-items: baseline; gap: 8px; color: var(--foreground); font-size: .875rem; font-weight: 500; }
+.tickify-row-sub { overflow: hidden; color: var(--muted-foreground); font-size: .78rem; text-overflow: ellipsis; white-space: nowrap; }
+.tickify-row-line { display: flex; min-width: 0; align-items: baseline; gap: 8px; font-size: .875rem; }
+.tickify-row-head { display: flex; min-width: 0; max-width: 50%; flex: none; align-items: baseline; gap: 6px; }
+.tickify-row-name { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.tickify-row-text { min-width: 0; overflow: hidden; color: var(--muted-foreground); text-overflow: ellipsis; white-space: nowrap; }
+.tickify-row-bar [data-slot="progress-track"] { height: 6px; }
+.tickify-row-bar[data-state="failed"] [data-slot="progress-indicator"] { background: var(--destructive); }
+.tickify-row-pct { color: var(--muted-foreground); font-size: .8rem; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+.tickify-row-time { color: var(--muted-foreground); font-size: .78rem; font-variant-numeric: tabular-nums; text-align: end; white-space: nowrap; }
+.tickify-row-detail { display: grid; gap: 10px; padding: 2px 16px 14px 48px; color: var(--foreground); font-size: .85rem; line-height: 1.5; overflow-wrap: anywhere; }
+.tickify-row-detail p { margin: 0; }
+.tickify-row-facts { color: var(--muted-foreground); font-size: .78rem; }
+.tickify-steps { display: grid; gap: 6px; margin: 0; padding: 10px 12px; border-radius: 8px; background: var(--muted); list-style: none; }
+.tickify-step-name { display: flex; min-width: 0; align-items: baseline; gap: 6px; }
+.tickify-steps li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(4rem, 8rem) 8.5rem; align-items: center; gap: 4px 10px; font-size: .8rem; }
+.tickify-step-bar [data-slot="progress-track"] { height: 4px; background: color-mix(in srgb, var(--foreground) 10%, transparent); }
+.tickify-step-note { grid-column: 1 / -1; color: var(--muted-foreground); font-size: .76rem; }
+.tickify-day-heading { margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--muted) 70%, var(--card)); color: color-mix(in srgb, var(--foreground) 72%, var(--muted)); font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.tickify-list-more { width: 100%; height: 38px; border-radius: 0; color: var(--muted-foreground); font-size: .82rem; }
+.tickify-time-short { display: none; }
+.tickify-empty { width: 100%; border-style: dashed; background: color-mix(in srgb, var(--card) 76%, var(--background)); }
+
+@media (max-width: 640px) {
+  .tickify-wide-only { display: none; }
+  .tickify-phone-only { display: inline-flex; }
+  .tickify-filter-bar { display: none; }
+  .tickify-filter-sheet-trigger { display: inline-flex; }
+  .tickify-live { display: none; }
+  .tickify-view-switch { width: 100%; flex-wrap: nowrap; }
+  .tickify-view-option { min-width: 0; flex: 1 1 auto; padding-inline: 6px; }
+  .tickify-running-toggle { display: inline-flex; }
+  .tickify-decision-grid[data-collapsed] > :nth-child(n + 2) { display: none; }
+  .tickify-list[data-preview] > .tickify-row-item:nth-of-type(n + 4) { display: none; }
+  .tickify-time-long { display: none; }
+  .tickify-time-short { display: inline; }
+  .tickify-row { gap: 10px; padding-inline: 12px; }
+  .tickify-row[data-kind="job"] { grid-template-columns: 20px minmax(0, 1fr) auto; row-gap: 6px; }
+  .tickify-row[data-kind="job"] .tickify-row-bar { grid-column: 2 / 4; grid-row: 2; }
+  .tickify-row[data-kind="job"] .tickify-row-time { display: none; }
+  .tickify-row-action { grid-row: 2; grid-column: 2 / 4; justify-self: start; margin: -2px 0 10px; margin-inline-start: 42px; }
+  .tickify-row[data-kind="history"] { grid-template-columns: 20px minmax(0, 1fr) auto; }
+  .tickify-row-line { display: grid; gap: 1px; }
+  .tickify-row-head { max-width: 100%; }
+  .tickify-row-text { font-size: .8rem; }
+  .tickify-row-detail { padding-inline-start: 14px; }
+  .tickify-steps li { grid-template-columns: minmax(0, 1fr) auto; }
+  .tickify-steps li [data-slot="progress"] { grid-column: 1 / -1; }
+}
+[data-slot="dialog-title"], [data-slot="alert-dialog-title"] { font-family: var(--tickify-font-display); font-size: 1.125rem; font-weight: 600; line-height: 1.3; letter-spacing: -.015em; }
+[data-slot="progress"][data-indeterminate] [data-slot="progress-indicator"] {
+  width: 100%;
+  background-image: repeating-linear-gradient(125deg, var(--primary) 0 12px, color-mix(in srgb, var(--primary) 55%, var(--muted)) 12px 24px);
+}
+.tickify-logo { display: block; }
+
+@media (min-width: 720px) {
+  .tickify-admin { grid-template-columns: minmax(140px, 190px) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); }
+}
+
+@media (max-width: 479px) {
+  .tickify-topbar-actions { width: 100%; }
+  .tickify-nav-link { padding-inline: 10px; }
+  .tickify-page-heading { margin-bottom: 24px; padding-bottom: 20px; }
+}
+@media (max-width: 479px) { .tickify-workspace[data-page] { padding-inline: 4px; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .tickify-login-card { animation: tickify-appear 260ms var(--tickify-ease) both; }
+}
+@keyframes tickify-appear { from { opacity: 0; transform: translateY(8px); filter: blur(2px); } to { opacity: 1; transform: translateY(0); filter: blur(0); } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .z-button, .tickify-admin-tab { transition: none; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* Connected devices (R.010) */
+.tickify-device-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 12px; padding-block: 14px; border-bottom: 1px solid var(--border); }
+.tickify-device-row:first-child { padding-block-start: 0; }
+.tickify-device-row:last-child { border-bottom: 0; }
+.tickify-device-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-inline-start: auto; }
+@media (max-width: 639px) {
+  /* Actions move under the text so the device name keeps the full row width. */
+  .tickify-device-actions { flex-basis: 100%; margin-inline-start: 24px; }
+}
+.tickify-devices-footer { display: flex; justify-content: flex-end; margin-block-start: 12px; padding-block-start: 12px; border-top: 1px solid var(--border); }
+.tickify-devices-empty { display: grid; justify-items: start; gap: 4px; padding: 20px; border: 1px dashed var(--border); border-radius: var(--radius); }
+.tickify-device-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: .75rem; color: var(--muted-foreground); }
+.tickify-device-facts dd { color: var(--foreground); min-width: 0; overflow-wrap: anywhere; }
+
+.tickify-pair-body { --pair-pad: clamp(16px, 4vw, 24px); min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: inherit; padding: var(--pair-pad); }
+/* The footer stays in view on short screens; only the content above it scrolls. */
+.tickify-pair-body .z-dialog-footer { position: sticky; bottom: calc(-1 * var(--pair-pad)); z-index: 1; margin: 0 calc(-1 * var(--pair-pad)) calc(-1 * var(--pair-pad)); padding: 16px var(--pair-pad) var(--pair-pad); background: color-mix(in srgb, var(--muted) 30%, var(--popover)); }
+/* Once a code exists, every phase keeps the same height so the dialog does not jump. */
+.tickify-pair-body:not([data-phase="confirm"]) { min-height: min(50rem, 88dvh); display: flex; flex-direction: column; }
+/* The success state is a short message: size the dialog to it instead of the pairing layout. */
+.tickify-pair-body[data-phase="paired"] { min-height: 0; }
+.tickify-pair-body[data-phase="paired"] .tickify-pair-result { padding-block: 32px 24px; }
+.tickify-pair-body [tabindex="-1"]:focus { outline: none; }
+.tickify-pair-active { display: flex; flex-direction: column; gap: clamp(10px, 1.8dvh, 14px); flex: 1; }
+.tickify-pair-active > :last-child, .tickify-pair-body > .z-dialog-footer, .tickify-pair-body > form { margin-block-start: auto; }
+.tickify-pair-result { display: grid; justify-items: center; gap: 10px; flex: 1; align-content: center; text-align: center; padding-block: 16px; }
+.tickify-pair-qr { position: relative; display: grid; justify-items: center; }
+.tickify-pair-qr-card { display: grid; place-items: center; width: min(232px, 56vw, 30dvh); aspect-ratio: 1; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: #fff; }
+.tickify-pair-qr-card img { width: 100%; height: 100%; }
+.tickify-pair-qr[data-blocked] .tickify-pair-qr-card { opacity: .12; }
+.tickify-pair-qr-blocked { position: absolute; inset: 0; margin: auto; display: flex; align-items: flex-start; gap: 8px; width: min(260px, 90%); height: fit-content; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--border)); border-radius: calc(var(--radius) - 4px); background: var(--card); color: var(--foreground); font-size: .8125rem; line-height: 1.4; text-align: start; }
+.tickify-pair-qr-blocked svg { color: var(--warning); margin-block-start: 2px; }
+.tickify-pair-code { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 0; margin-block-start: 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: clamp(1.125rem, 4.6vw, 1.375rem); font-weight: 600; letter-spacing: .06em; }
+.tickify-pair-code[data-blocked] { color: var(--muted-foreground); text-decoration: line-through; }
+.tickify-pair-code-group { white-space: nowrap; }
+.tickify-pair-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px; font-size: .8125rem; color: var(--muted-foreground); }
+.tickify-pair-countdown { font-variant-numeric: tabular-nums; color: var(--foreground); }
+.tickify-pair-countdown[data-tone="warning"] { color: var(--warning); font-weight: 600; }
+/* Server address: read-only, so it is shown as a value, not as a field that looks editable. */
+.tickify-pair-server { display: grid; gap: 4px; padding-block-start: 12px; border-top: 1px solid var(--border); }
+.tickify-pair-server-label { font-size: .75rem; font-weight: 500; color: var(--muted-foreground); }
+.tickify-pair-server-value { display: block; padding: 8px 10px; border-radius: calc(var(--radius) - 4px); background: var(--muted); color: var(--foreground); font-size: .8125rem; overflow-wrap: anywhere; user-select: all; }
+.tickify-pair-server-help { font-size: .75rem; color: var(--muted-foreground); }
+.tickify-pair-server-help[data-tone="warning"] { color: var(--warning); font-weight: 500; }
+/* Expired: the password sits right under the message, the footer stays at the bottom. */
+.tickify-pair-body[data-phase="expired"] .tickify-pair-result { flex: 0 0 auto; padding-block: 32px 8px; }
+.tickify-pair-body[data-phase="expired"] > form { flex: 1; display: flex; flex-direction: column; margin-block-start: 16px; }
+.tickify-pair-body[data-phase="expired"] > form > .z-dialog-footer { margin-block-start: auto; }
+
+/* R.012: roomier controls. The Zaidan defaults (24, 28 and 32 px) read as squashed next to Tickify's
+   type, so buttons, tabs and toggles get more height and side padding app-wide. Base styles live in
+   styles/base.css (layer base). These sit in the components layer: above the base
+   styles, below utilities, so a class such as `h-auto p-0` on one button still wins. */
+@layer components {
+  .z-button-size-xs { height: 1.875rem; gap: .3rem; padding-inline: .7rem; font-size: .78rem; }
+  .z-button-size-sm { height: 2.25rem; gap: .375rem; padding-inline: .875rem; font-size: .84rem; }
+  .z-button-size-default { height: 2.5rem; padding-inline: 1rem; }
+  .z-button-size-lg { height: 2.75rem; padding-inline: 1.125rem; }
+  .z-button-size-icon-xs { width: 1.875rem; height: 1.875rem; }
+  .z-button-size-icon-sm { width: 2.25rem; height: 2.25rem; }
+  .z-button-size-icon { width: 2.5rem; height: 2.5rem; }
+  .z-button-variant-link { padding-inline: 0; }
+  .z-tabs-list { height: auto; min-height: 2.5rem; padding: 4px; border-radius: 10px; }
+  .z-tabs-trigger { min-height: 2rem; padding: .375rem .875rem; border-radius: 7px; }
+  .z-toggle-size-sm { height: 2rem; padding-inline: .75rem; }
+  .z-toggle-size-default { height: 2.25rem; padding-inline: .875rem; }
+  /* Icon buttons inside an input (password eye): a 32 px circle with the same 3 px inset on
+     every side, so the hover/press fill never touches the field border. */
+  .z-input-group-button-size-icon-sm { width: 2rem; height: 2rem; padding: 0; border-radius: 9999px; }
+  .z-input-group-addon-align-inline-end:has(> .z-input-group-button-size-icon-sm) { margin-inline-end: 0; padding-inline-end: 3px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tickify-feed-section, .tickify-view-option { transition: none; }
+  .tickify-feed-loading { animation: none; }
+}

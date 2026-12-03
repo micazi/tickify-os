@@ -1,0 +1,44 @@
+[data-sonner-toaster].tickify-toaster { font-family: inherit; transition: none; }
+[data-sonner-toaster].tickify-toaster [data-sonner-toast] {
+  --toast-accent: var(--foreground);
+  transition: opacity 180ms var(--tickify-ease), transform 180ms var(--tickify-ease);
+}
+[data-sonner-toaster].tickify-toaster [data-sonner-toast][data-visible="true"]:not([data-removed="true"]) { pointer-events: auto; }
+[data-sonner-toaster].tickify-toaster [data-sonner-toast][data-type="success"] { --toast-accent: var(--success); }
+[data-sonner-toaster].tickify-toaster [data-sonner-toast][data-type="warning"] { --toast-accent: var(--warning); }
+[data-sonner-toaster].tickify-toaster [data-sonner-toast][data-type="error"] { --toast-accent: var(--destructive); }
+[data-sonner-toaster].tickify-toaster [data-sonner-toast][data-styled="true"] {
+  background: color-mix(in srgb, var(--toast-accent) 6%, var(--popover));
+  color: var(--popover-foreground);
+  border-color: color-mix(in srgb, var(--toast-accent) 24%, var(--border));
+  padding: 16px 44px 16px 16px;
+  gap: 10px;
+  box-shadow: 0 4px 16px #0000000d;
+}
+[data-sonner-toaster].tickify-toaster [data-sonner-toast] [data-icon] { color: var(--toast-accent); }
+[data-sonner-toaster].tickify-toaster [data-sonner-toast] > * { transition: none; }
+[data-sonner-toaster].tickify-toaster [data-sonner-toast][data-y-position="bottom"]:not([data-mounted="true"]) { --y: translateY(6px); }
+[data-sonner-toaster].tickify-toaster [data-sonner-toast][data-removed="true"][data-swipe-out="false"] {
+  --y: translateY(calc(var(--lift) * var(--offset, 0px) + 4px));
+  opacity: 0;
+}
+[data-sonner-toaster].tickify-toaster [data-sonner-toast][data-styled="true"] [data-close-button] {
+  top: 10px;
+  right: 10px;
+  left: auto;
+  width: 24px;
+  height: 24px;
+  transform: none;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+@media (hover: hover) {
+  [data-sonner-toaster].tickify-toaster [data-sonner-toast][data-styled="true"] [data-close-button]:hover {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+    border-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toaster].tickify-toaster [data-sonner-toast] { transition: none !important; animation: none !important; }
+}

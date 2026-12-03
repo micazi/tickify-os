@@ -1,0 +1,124 @@
+/* Edit these tokens to change text, password, select, combobox, textarea, and hex fields together. */
+:root {
+  --field-gap: .5rem;
+  --field-height: 2.5rem;
+  --field-textarea-min-height: 4rem;
+  --field-radius: var(--radius);
+  --field-border-width: 1px;
+  --field-border: var(--input);
+  --field-invalid-border: var(--destructive);
+  --field-background: transparent;
+  --field-color: var(--foreground);
+  --field-focus-border: color-mix(in srgb, var(--field-border) 60%, var(--foreground));
+  --field-padding-inline: .625rem;
+  --field-font-size: 1rem;
+  --field-label-font-size: .875rem;
+}
+
+.dark {
+  --field-background: color-mix(in srgb, var(--input) 30%, transparent);
+}
+
+@media (min-width: 48rem) {
+  :root { --field-font-size: .875rem; }
+}
+
+@layer base {
+  .z-field { gap: var(--field-gap); }
+  .z-field-label[data-slot="field-label"] { font-size: var(--field-label-font-size); }
+
+  /* Keep the shared box on the group, not on its inner text control. */
+  [data-slot="input"]:not([type="color"], [type="file"]),
+  [data-slot="textarea"],
+  [data-slot="select-trigger"],
+  [data-slot="input-group"],
+  [data-slot="combobox-chips"] {
+    border: var(--field-border-width) solid var(--field-border);
+    border-radius: var(--field-radius);
+    background-color: var(--field-background);
+    color: var(--field-color);
+  }
+
+  [data-slot="input"]:not([type="color"], [type="file"]),
+  [data-slot="select-trigger"],
+  [data-slot="input-group"]:not(:has(textarea, [data-align="block-start"], [data-align="block-end"])) {
+    block-size: var(--field-height);
+  }
+
+  [data-slot="combobox-chips"] {
+    min-block-size: var(--field-height);
+  }
+
+  [data-slot="textarea"],
+  [data-slot="input-group-control"]:is(textarea) {
+    min-block-size: var(--field-textarea-min-height);
+  }
+
+  [data-slot="input"]:not([type="color"], [type="file"]),
+  [data-slot="textarea"],
+  [data-slot="select-trigger"],
+  [data-slot="input-group-control"],
+  [data-slot="combobox-chips"] {
+    padding-inline: var(--field-padding-inline);
+  }
+  [data-slot="input-group-control"]:not(textarea) { block-size: 100%; }
+}
+
+/* These override the app's global font shorthand and outline on these controls only. */
+[data-slot="input"]:not([type="color"], [type="file"]),
+[data-slot="textarea"],
+[data-slot="select-trigger"],
+[data-slot="input-group-control"],
+[data-slot="combobox-chip-input"] {
+  font-size: var(--field-font-size);
+}
+
+[data-slot="input"]:not([type="color"], [type="file"]):focus-visible,
+[data-slot="textarea"]:focus-visible,
+[data-slot="select-trigger"]:focus-visible,
+[data-slot="input-group"]:has([data-slot="input-group-control"]:focus-visible),
+[data-slot="combobox-chips"]:has([data-slot="combobox-chip-input"]:focus-visible) {
+  border-color: var(--field-focus-border);
+  box-shadow: none;
+  outline: none;
+}
+
+[data-slot="input-group-control"]:focus-visible,
+[data-slot="combobox-chip-input"]:focus-visible {
+  box-shadow: none;
+  outline: none;
+}
+
+[data-slot="combobox-chip-input"]::placeholder {
+  color: var(--muted-foreground);
+}
+
+:is([data-slot="input"]:not([type="color"], [type="file"]), [data-slot="textarea"], [data-slot="select-trigger"])[aria-invalid="true"],
+[data-slot="input-group"]:has([data-slot="input-group-control"][aria-invalid="true"]),
+[data-slot="combobox-chips"]:has([data-slot="combobox-chip-input"][aria-invalid="true"]) {
+  border-color: var(--field-invalid-border);
+}
+
+:is([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"])[aria-invalid="true"]:focus-visible,
+[data-slot="input-group"]:has([data-slot="input-group-control"][aria-invalid="true"]:focus-visible),
+[data-slot="combobox-chips"]:has([data-slot="combobox-chip-input"][aria-invalid="true"]:focus-visible) {
+  border-color: var(--field-invalid-border);
+  outline: 1px solid var(--ring);
+  outline-offset: 2px;
+}
+
+[data-slot="checkbox-input"]:focus-visible + .z-checkbox {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  [data-slot="input"]:not([type="color"], [type="file"]):focus-visible,
+  [data-slot="textarea"]:focus-visible,
+  [data-slot="select-trigger"]:focus-visible,
+  [data-slot="input-group"]:has([data-slot="input-group-control"]:focus-visible),
+  [data-slot="combobox-chips"]:has([data-slot="combobox-chip-input"]:focus-visible) {
+    outline: 1px solid Highlight;
+    outline-offset: 1px;
+  }
+}
