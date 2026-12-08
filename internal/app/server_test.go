@@ -524,3 +524,36 @@ func TestStreamOverflowWithConcurrentConsumerCannotBlockBroadcaster(t *testing.T
 		t.Fatal("concurrent overflow stalled broadcasts")
 	}
 }
+
+func TestDashboardFavicons(t *testing.T) {
+	s := newTestServer(t, t.TempDir())
+
+	index := request(t, s, http.MethodGet, "/", nil, nil, "")
+	if index.Code != http.StatusOK {
+		t.Fatalf("GET / status = %d, want 200", index.Code)
+	}
+	body := index.Body.String()
+	for _, want := range []string{"/favicon-32-light.png", "/favicon-32-dark.png", "/apple-touch-icon.png"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("GET / body missing %q", want)
+		}
+	}
+
+	for _, path := range []string{"/favicon-32-light.png", "/favicon-32-dark.png", "/apple-touch-icon.png", "/favicon.ico"} {
+		w := request(t, s, http.MethodGet, path, nil, nil, "")
+		if w.Code != http.StatusOK {
+			t.Fatalf("GET %s status = %d, want 200", path, w.Code)
+		}
+		if ct := w.Header().Get("Content-Type"); !strings.Contains(ct, "image/png") {
+			t.Fatalf("GET %s Content-Type = %q, want image/png", path, ct)
+		}
+		if w.Body.Len() == 0 {
+			t.Fatalf("GET %s returned empty body", path)
+		}
+	}
+
+	missing := request(t, s, http.MethodGet, "/nonexistent.png", nil, nil, "")
+	if missing.Code != http.StatusNotFound {
+		t.Fatalf("GET /nonexistent.png status = %d, want 404", missing.Code)
+	}
+}

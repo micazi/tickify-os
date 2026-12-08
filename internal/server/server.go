@@ -22,7 +22,7 @@ type Config struct {
 	Hub      *realtime.Hub
 	Logger   *logging.Logger
 
-	// DashboardFS serves the built web dashboard at / and /assets/ when non-nil.
+	// DashboardFS serves the built web dashboard at /, /assets/, and favicon paths when non-nil.
 	DashboardFS fs.FS
 	// LogoFS provides default bundled logos when custom logos are not uploaded.
 	LogoFS fs.FS
@@ -97,6 +97,16 @@ func (s *Server) index(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	_, _ = w.Write(page)
+}
+
+func (s *Server) favicon(w http.ResponseWriter, r *http.Request) {
+	icon, err := fs.ReadFile(s.config.DashboardFS, "favicon-32-light.png")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	_, _ = w.Write(icon)
 }
 
 // Handler returns the root HTTP handler.

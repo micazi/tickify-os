@@ -21,7 +21,12 @@ func (s *Server) registerRoutes(mux *http.ServeMux, publicAPI, internalAPI huma.
 	mux.HandleFunc("GET /api/v1/stream", s.streamHandler())
 
 	if s.config.DashboardFS != nil {
-		mux.Handle("GET /assets/", http.FileServer(http.FS(s.config.DashboardFS)))
+		staticFiles := http.FileServer(http.FS(s.config.DashboardFS))
+		mux.Handle("GET /assets/", staticFiles)
+		mux.Handle("GET /favicon-32-light.png", staticFiles)
+		mux.Handle("GET /favicon-32-dark.png", staticFiles)
+		mux.Handle("GET /apple-touch-icon.png", staticFiles)
+		mux.HandleFunc("GET /favicon.ico", s.favicon)
 		mux.HandleFunc("GET /", s.index)
 	}
 }
