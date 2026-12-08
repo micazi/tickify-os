@@ -5,6 +5,8 @@ import Copy from "lucide-solid/icons/copy";
 import Plus from "lucide-solid/icons/plus";
 import Ban from "lucide-solid/icons/ban";
 import { FeedFilterCombobox } from "../feed/FeedFilterCombobox";
+import { TickerFilterBar, TickerFilterChips, TickerFilterSheet } from "./TickerFilters";
+import { emptyTickerFilters, filterTickers, hasTickerFilters } from "./filters";
 import { curlExample } from "../admin/display";
 import type { TickType } from "@/domain/models";
 import { localizedError } from "../i18n";
@@ -99,6 +101,7 @@ export function createTickerControls(repository: CatalogRepository, catalog: Cat
   const [topicDropdownMount, setTopicDropdownMount] = createSignal<HTMLElement>();
   const [curlKind, setCurlKind] = createSignal<TickType>("notification");
   const [editTickerTriggerID, setEditTickerTriggerID] = createSignal("");
+  const [filters, setFilters] = createSignal(emptyTickerFilters());
   async function updateTickerTopics(event: SubmitEvent) {
     event.preventDefault();
     const ticker = editTicker();
@@ -191,6 +194,7 @@ export function createTickerControls(repository: CatalogRepository, catalog: Cat
     setTickerDescription("");
     setTopicScope(unrestrictedTopics());
     setCreatedScope(unrestrictedTopics());
+    setFilters(emptyTickerFilters());
   }
 
   return {
@@ -198,7 +202,8 @@ export function createTickerControls(repository: CatalogRepository, catalog: Cat
     setCreatedKey, createdTypes, tickerDescription, setTickerDescription, tickerDialogOpen,
     setTickerDialogOpen, topicScope, setTopicScope, createdScope, editTicker,
     setEditTicker, topicDropdownMount, setTopicDropdownMount, curlKind, setCurlKind,
-    editTickerTriggerID, setEditTickerTriggerID, updateTickerTopics, addTicker, toggleTickerType,
+    editTickerTriggerID, setEditTickerTriggerID, filters, setFilters,
+    updateTickerTopics, addTicker, toggleTickerType,
     revokeTicker, openCreate, reset,
   };
 }
@@ -209,10 +214,11 @@ export function TickerPanel(props: { controls: ReturnType<typeof createTickerCon
     createdTypes, tickerDescription, setTickerDescription, tickerDialogOpen, setTickerDialogOpen,
     topicScope, setTopicScope, createdScope, editTicker, setEditTicker,
     topicDropdownMount, setTopicDropdownMount, curlKind, setCurlKind, editTickerTriggerID,
-    setEditTickerTriggerID, updateTickerTopics, addTicker, toggleTickerType, revokeTicker,
+    setEditTickerTriggerID, filters, setFilters, updateTickerTopics, addTicker, toggleTickerType, revokeTicker,
   } = props.controls;
   const { t, busy, error, copyText, setError } = props.feedback;
   const { topics, topicsStatus, tickers, system, refreshTopics } = props.catalog;
+  const visibleTickers = () => filterTickers(tickers(), filters());
   return (
               <div class="space-y-6">
                 <Dialog open={tickerDialogOpen()} onOpenChange={(open) => { if (!busy()) { setTickerDialogOpen(open); if (!open) setCreatedKey(""); } }}>
@@ -255,7 +261,16 @@ export function TickerPanel(props: { controls: ReturnType<typeof createTickerCon
                   </DialogContent>
                 </Dialog>
                 <section aria-label={t("tickers.title")}>
-                  <For each={tickers()} fallback={<p class="py-6 text-sm tickify-muted">{t("tickers.none")}</p>}>
+                  <Show when={tickers().length > 0}>
+                    <div class="mb-4 space-y-3">
+                      <div class="tickify-feed-toolbar">
+                        <TickerFilterBar filters={filters()} tickers={tickers()} topics={topics()} topicsStatus={topicsStatus()} onRetryTopics={() => void refreshTopics()} t={t} onChange={setFilters} />
+                        <TickerFilterSheet filters={filters()} tickers={tickers()} topics={topics()} topicsStatus={topicsStatus()} onRetryTopics={() => void refreshTopics()} t={t} onChange={setFilters} />
+                      </div>
+                      <TickerFilterChips filters={filters()} tickers={tickers()} topics={topics()} topicsStatus={topicsStatus()} onRetryTopics={() => void refreshTopics()} t={t} onChange={setFilters} />
+                    </div>
+                  </Show>
+                  <For each={visibleTickers()} fallback={<p class="py-6 text-sm tickify-muted">{t(!tickers().length ? "tickers.none" : hasTickerFilters(filters()) ? "feed.filter_no_tickers" : "tickers.none_active")}</p>}>
                     {(ticker) => <div class="flex flex-wrap items-center justify-between gap-4 border-b border-border py-4 last:border-0">
                       <div class="min-w-0 flex-1"><div class="font-semibold wrap-anywhere">{ticker.name}</div><Show when={ticker.description}>{(description) => <div class="mt-1 break-words text-sm tickify-muted">{description()}</div>}</Show><div class="mt-1 font-mono text-xs tickify-muted" dir="ltr">{ticker.key_prefix}…</div><div class="mt-2 flex flex-wrap gap-1"><For each={ticker.allowed_types}>{(kind) => <Badge variant="secondary">{t(tickerTypeChoices.find((choice) => choice.id === kind)?.label ?? kind)}</Badge>}</For></div>
                         <div class="mt-2 flex flex-wrap gap-1">

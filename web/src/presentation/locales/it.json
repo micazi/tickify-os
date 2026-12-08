@@ -108,6 +108,8 @@
   "tickers.create": "Crea Ticker",
   "tickers.save_key": "Salva subito questa chiave",
   "tickers.none": "Nessun Ticker.",
+  "tickers.none_active": "Nessun Ticker attivo.",
+  "tickers.show_revoked": "Mostra chiavi revocate ({count})",
   "tickers.revoke": "Revoca",
   "tickers.revoked": "Revocato",
   "tickers.revoke_confirm": "Le app che usano questa chiave Ticker smetteranno di inviare Tick. I Tick esistenti restano nel feed.",

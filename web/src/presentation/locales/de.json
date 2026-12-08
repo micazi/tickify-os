@@ -108,6 +108,8 @@
   "tickers.create": "Ticker erstellen",
   "tickers.save_key": "Diesen Schlüssel jetzt speichern",
   "tickers.none": "Noch keine Ticker.",
+  "tickers.none_active": "Keine aktiven Ticker.",
+  "tickers.show_revoked": "Widerrufene Schlüssel anzeigen ({count})",
   "tickers.revoke": "Widerrufen",
   "tickers.revoked": "Widerrufen",
   "tickers.revoke_confirm": "Apps, die diesen Ticker-Schlüssel verwenden, können keine Ticks mehr senden. Bestehende Ticks bleiben im Feed erhalten.",

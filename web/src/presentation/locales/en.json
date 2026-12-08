@@ -108,6 +108,8 @@
   "tickers.create": "Create Ticker",
   "tickers.save_key": "Save this key now",
   "tickers.none": "No Tickers yet.",
+  "tickers.none_active": "No active Tickers.",
+  "tickers.show_revoked": "Show revoked keys ({count})",
   "tickers.revoke": "Revoke",
   "tickers.revoked": "Revoked",
   "tickers.revoke_confirm": "Apps using this Ticker Key will stop sending Ticks. Existing Ticks stay in the feed.",
