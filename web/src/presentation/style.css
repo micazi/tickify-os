@@ -350,8 +350,15 @@ button, a, input, summary { -webkit-tap-highlight-color: transparent; }
   .tickify-steps li [data-slot="progress"] { grid-column: 1 / -1; }
 }
 [data-slot="dialog-title"], [data-slot="alert-dialog-title"] { font-family: var(--tickify-font-display); font-size: 1.125rem; font-weight: 600; line-height: 1.3; letter-spacing: -.015em; }
+[data-slot="progress"] [data-slot="progress-indicator"] {
+  transform: translateX(calc(var(--kb-progress-fill-width, 0%) - 100%));
+}
+[data-slot="progress"] [data-slot="progress-indicator"]:dir(rtl) {
+  transform: translateX(calc(100% - var(--kb-progress-fill-width, 0%)));
+}
 [data-slot="progress"][data-indeterminate] [data-slot="progress-indicator"] {
   width: 100%;
+  transform: none;
   background-image: repeating-linear-gradient(125deg, var(--primary) 0 12px, color-mix(in srgb, var(--primary) 55%, var(--muted)) 12px 24px);
 }
 .tickify-logo { display: block; }
@@ -369,6 +376,17 @@ button, a, input, summary { -webkit-tap-highlight-color: transparent; }
 
 @media (prefers-reduced-motion: no-preference) {
   .tickify-login-card { animation: tickify-appear 260ms var(--tickify-ease) both; }
+  [data-slot="progress"]:not([data-indeterminate]) [data-slot="progress-indicator"] {
+    transition: transform 320ms var(--tickify-ease), background-color 220ms var(--tickify-ease);
+  }
+  @starting-style {
+    [data-slot="progress"]:not([data-indeterminate]) [data-slot="progress-indicator"] {
+      transform: translateX(-100%);
+    }
+    [data-slot="progress"]:not([data-indeterminate]) [data-slot="progress-indicator"]:dir(rtl) {
+      transform: translateX(100%);
+    }
+  }
 }
 @keyframes tickify-appear { from { opacity: 0; transform: translateY(8px); filter: blur(2px); } to { opacity: 1; transform: translateY(0); filter: blur(0); } }
 @media (prefers-reduced-motion: reduce) {
