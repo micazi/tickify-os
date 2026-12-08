@@ -324,6 +324,9 @@ button, a, input, summary { -webkit-tap-highlight-color: transparent; }
 .tickify-empty { width: 100%; border-style: dashed; background: color-mix(in srgb, var(--card) 76%, var(--background)); }
 
 @media (max-width: 640px) {
+  .tickify-topbar-brand .tickify-logo { height: 32px; }
+  .tickify-topbar-actions:has(.tickify-topbar-nav) { width: 100%; justify-content: center; }
+  .tickify-topbar-nav { justify-content: center; }
   .tickify-wide-only { display: none; }
   .tickify-phone-only { display: inline-flex; }
   .tickify-filter-bar { display: none; }
@@ -366,9 +369,12 @@ button, a, input, summary { -webkit-tap-highlight-color: transparent; }
 @media (min-width: 720px) {
   .tickify-admin { grid-template-columns: minmax(140px, 190px) minmax(0, 1fr); gap: clamp(24px, 4vw, 56px); }
 }
+@media (max-width: 719px) {
+  .tickify-admin-nav { justify-content: center; }
+  .tickify-admin-tab { justify-content: center; }
+}
 
 @media (max-width: 479px) {
-  .tickify-topbar-actions { width: 100%; }
   .tickify-nav-link { padding-inline: 10px; }
   .tickify-page-heading { margin-bottom: 24px; padding-bottom: 20px; }
 }

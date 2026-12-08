@@ -71,3 +71,11 @@ test("branding renders the Tickify name when a logo cannot load", () => {
   assert.match(admin, /fallback=\{<span[^>]*>\{props.t\("app.name"\)\}/);
   assert.match(admin, /<img[^>]*onError=/);
 });
+
+test("mobile scales down the branding logo and centers top and admin tabbars", () => {
+  const css = read("web/src/presentation/style.css");
+  assert.match(css, /@media \(max-width:\s*640px\)[\s\S]*\.tickify-topbar-brand \.tickify-logo\s*\{\s*height:\s*32px;\s*\}/);
+  assert.match(css, /@media \(max-width:\s*640px\)[\s\S]*\.tickify-topbar-actions:has\(\.tickify-topbar-nav\)\s*\{\s*width:\s*100%;\s*justify-content:\s*center;\s*\}/);
+  assert.match(css, /@media \(max-width:\s*640px\)[\s\S]*\.tickify-topbar-nav\s*\{\s*justify-content:\s*center;\s*\}/);
+  assert.match(css, /@media \(max-width:\s*719px\)[\s\S]*\.tickify-admin-nav\s*\{\s*justify-content:\s*center;\s*\}[\s\S]*\.tickify-admin-tab\s*\{\s*justify-content:\s*center;\s*\}/);
+});
