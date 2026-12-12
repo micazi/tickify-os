@@ -1,6 +1,7 @@
 package app
 
-// Gap tests from the Task 1.4 MVP coverage audit. Each test names the PROJECT.md rule it closes.
+// Coverage tests for the core Tick rules: field limits, immutability, Progress IDs, child limits,
+// watchdog defaults, await mode and Decision options.
 
 import (
 	"context"
@@ -17,7 +18,7 @@ import (
 	"github.com/micazi/tickify-os/internal/domain/entities"
 )
 
-// BR-002: common Tick field limits at their upper bounds, for every Tick type.
+// Common Tick field limits at their upper bounds, for every Tick type.
 func TestMVPCommonFieldLimits(t *testing.T) {
 	s := newTestServer(t, filepath.Join(t.TempDir(), "data"))
 	cookie := login(t, s)
@@ -76,7 +77,7 @@ func TestMVPCommonFieldLimits(t *testing.T) {
 	})
 }
 
-// BR-002 and DEC-005: the server stores Tick URLs but never fetches them or calls out.
+// The server stores Tick URLs but never fetches them or calls out.
 func TestMVPServerNeverFetchesTickURLs(t *testing.T) {
 	var hits atomic.Int64
 	external := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -110,7 +111,7 @@ func TestMVPServerNeverFetchesTickURLs(t *testing.T) {
 	}
 }
 
-// BR-003: Notification Ticks are immutable; the API exposes no mutation route for them.
+// Notification Ticks are immutable; the API exposes no mutation route for them.
 func TestMVPNotificationsHaveNoMutationRoute(t *testing.T) {
 	s := newTestServer(t, filepath.Join(t.TempDir(), "data"))
 	_, key := contractTicker(t, s, []string{"notification"})
@@ -145,7 +146,7 @@ func TestMVPNotificationsHaveNoMutationRoute(t *testing.T) {
 	}
 }
 
-// BR-004: Progress external_id format and BR-001 cross-Ticker isolation for Progress reads.
+// Progress external_id format and cross-Ticker isolation for Progress reads.
 func TestMVPProgressExternalIDRulesAndIsolation(t *testing.T) {
 	s := newTestServer(t, filepath.Join(t.TempDir(), "data"))
 	_, key := contractTicker(t, s, []string{"progress"})
@@ -174,7 +175,7 @@ func TestMVPProgressExternalIDRulesAndIsolation(t *testing.T) {
 	contractCall(t, s, "GET", "/api/v1/progress/Mixed_Case-09", nil, other, http.StatusNotFound)
 }
 
-// BR-007: a parent holds at most 50 one-level children, added individually or bundled at creation.
+// A parent holds at most 50 one-level children, added individually or bundled at creation.
 func TestMVPProgressFiftyChildLimit(t *testing.T) {
 	s := newTestServer(t, filepath.Join(t.TempDir(), "data"))
 	_, key := contractTicker(t, s, []string{"progress"})
@@ -200,7 +201,7 @@ func TestMVPProgressFiftyChildLimit(t *testing.T) {
 	contractCall(t, s, "GET", "/api/v1/progress/overfull", nil, key, http.StatusNotFound)
 }
 
-// BR-009: the inactivity watchdog defaults to 600 seconds when omitted.
+// The inactivity watchdog defaults to 600 seconds when omitted.
 func TestMVPProgressDefaultInactivityTimeout(t *testing.T) {
 	s := newTestServer(t, filepath.Join(t.TempDir(), "data"))
 	_, key := contractTicker(t, s, []string{"progress"})
@@ -214,7 +215,7 @@ func TestMVPProgressDefaultInactivityTimeout(t *testing.T) {
 	}
 }
 
-// BR-010: await mode requires timeout_seconds in 1–86400 and rejects deadline_at;
+// Await mode requires timeout_seconds in 1–86400 and rejects deadline_at;
 // non-await deadlines must be UTC.
 func TestMVPDecisionAwaitTimeoutRules(t *testing.T) {
 	s := newTestServer(t, filepath.Join(t.TempDir(), "data"))
@@ -240,7 +241,7 @@ func TestMVPDecisionAwaitTimeoutRules(t *testing.T) {
 	})
 }
 
-// BR-011: Decisions require 2–10 unique options with nonempty IDs and labels.
+// Decisions require 2–10 unique options with nonempty IDs and labels.
 func TestMVPDecisionOptionBounds(t *testing.T) {
 	s := newTestServer(t, filepath.Join(t.TempDir(), "data"))
 	_, key := contractTicker(t, s, []string{"decision"})
@@ -274,7 +275,7 @@ func TestMVPDecisionOptionBounds(t *testing.T) {
 	}
 }
 
-// BR-012: in await mode the server computes the deadline from timeout_seconds, so an identical
+// In await mode the server computes the deadline from timeout_seconds, so an identical
 // retry after time has passed must return the same Decision without moving its deadline.
 func TestMVPAwaitDecisionRetryKeepsDeadline(t *testing.T) {
 	s := newTestServer(t, filepath.Join(t.TempDir(), "data"))

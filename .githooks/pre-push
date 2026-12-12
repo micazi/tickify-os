@@ -1,9 +1,4 @@
 #!/bin/sh
 set -eu
-
 repo_root=$(git rev-parse --show-toplevel)
-cd "$repo_root"
-
-go vet ./...
-go test ./...
-npm --prefix web test
+exec "$repo_root/scripts/test.sh" --pre-push "$@"

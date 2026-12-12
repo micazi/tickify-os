@@ -6,13 +6,13 @@
 # Needs bash, curl, awk and sort. Works with the bash 3.2 that ships with macOS.
 set -euo pipefail
 
-project_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+project_dir=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 
 usage() {
 	cat <<'EOF'
-Usage: ./scripts/stress-seed.sh [options]
+Usage: ./scripts/admin/stress-seed.sh [options]
 
-Clears the local database, starts Tickify with ./scripts/run-local.sh, seeds it and prints
+Clears the local database, starts Tickify with ./scripts/run.sh, seeds it and prints
 request timings. Tickify must be stopped first, because the database is deleted.
 
 Options:
@@ -30,7 +30,7 @@ Options:
   -h, --help            Show this help
 
 Example:
-  ./scripts/stress-seed.sh --yes --notifications 1000 --parallel 16
+  ./scripts/admin/stress-seed.sh --yes --notifications 1000 --parallel 16
 EOF
 }
 
@@ -74,7 +74,7 @@ for tool in curl awk sort sed; do
 	command -v "$tool" >/dev/null 2>&1 || { printf 'Missing %s on PATH.\n' "$tool" >&2; exit 1; }
 done
 
-# --- Settings from the env file (values already in the environment win, like run-local.sh) ---
+# --- Settings from the env file (values already in the environment win, like scripts/run.sh) ---
 case "${env_file:-}" in
 	'') env_file="$project_dir/.env" ;;
 	/*) ;;
@@ -175,7 +175,7 @@ if [ "$reset" -eq 1 ]; then
 	step "Start Tickify"
 	mkdir -p "$project_dir/.local"
 	server_log="$project_dir/.local/stress-seed-server.log"
-	"$project_dir/scripts/run-local.sh" --no-vite --env-file "$env_file" > "$server_log" 2>&1 &
+	"$project_dir/scripts/run.sh" --no-vite --env-file "$env_file" > "$server_log" 2>&1 &
 	server_pid=$!
 	say "Building and starting (log: .local/stress-seed-server.log) ..."
 	tries=0

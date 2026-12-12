@@ -1,4 +1,4 @@
-package main
+package testing_test
 
 import (
 	"context"
@@ -24,11 +24,11 @@ func setupLocalRunner(t *testing.T) (projectDir string, binDir string) {
 			t.Fatal(err)
 		}
 	}
-	source, err := os.ReadFile("../../scripts/run-local.sh")
+	source, err := os.ReadFile("../../scripts/run.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
-	script := filepath.Join(scriptDir, "run-local.sh")
+	script := filepath.Join(scriptDir, "run.sh")
 	if err := os.WriteFile(script, source, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestLocalRunnerLoadsEnvironment(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"))
+	cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"))
 	cmd.Dir = t.TempDir() // The runner must locate the project from its own path.
 	cmd.Env = cleanRunnerEnv(binDir)
 	output, err := cmd.CombinedOutput()
@@ -193,7 +193,7 @@ func TestLocalRunnerRequiresEnvironmentFile(t *testing.T) {
 	projectDir, binDir := setupLocalRunner(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"))
+	cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"))
 	cmd.Env = cleanRunnerEnv(binDir)
 	output, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
@@ -221,7 +221,7 @@ func TestLocalRunnerEnvOverridePrecedence(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"))
+	cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"))
 	cmd.Env = cleanRunnerEnv(binDir, "PORT=9999", "LOG_LEVEL=debug")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -261,7 +261,7 @@ func TestLocalRunnerSafeEnvParsing(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"))
+	cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"))
 	cmd.Env = cleanRunnerEnv(binDir)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -308,7 +308,7 @@ func TestLocalRunnerRejectsPlaceholderCredentials(t *testing.T) {
 
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
-			cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"))
+			cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"))
 			cmd.Env = cleanRunnerEnv(binDir)
 			output, err := cmd.CombinedOutput()
 			if err == nil {
@@ -329,7 +329,7 @@ func TestLocalRunnerForwardsSubcommandAndSkipsVite(t *testing.T) {
 	npmLog := filepath.Join(projectDir, "npm.log")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"), "admin", "reset")
+	cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"), "admin", "reset")
 	cmd.Env = cleanRunnerEnv(binDir, "FAKE_NPM_LOG="+npmLog)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -348,7 +348,7 @@ func TestLocalRunnerHelpAndCustomEnvFile(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	helpCmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"), "--help")
+	helpCmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"), "--help")
 	helpCmd.Env = cleanRunnerEnv(binDir)
 	helpOut, err := helpCmd.CombinedOutput()
 	if err != nil {
@@ -361,7 +361,7 @@ func TestLocalRunnerHelpAndCustomEnvFile(t *testing.T) {
 	callerDir := t.TempDir()
 	writeEnvFile(t, filepath.Join(callerDir, "custom.env"), "HOST=127.0.0.1\nPORT=7070\nDATA_DIR=./.local/data\nENABLE_EMBEDDED_DASHBOARD=true\nLOG_LEVEL=warn\nADMIN_PASSWORD=test-pass\nSECRET_KEY=0123456789abcdef0123456789abcdef\n")
 
-	envCmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"), "--env-file", "custom.env")
+	envCmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"), "--env-file", "custom.env")
 	envCmd.Dir = callerDir
 	envCmd.Env = cleanRunnerEnv(binDir)
 	output, err := envCmd.CombinedOutput()
@@ -383,7 +383,7 @@ func TestLocalRunnerBuildWeb(t *testing.T) {
 	npmLog := filepath.Join(projectDir, "npm.log")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"), "--build-web")
+	cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"), "--build-web")
 	cmd.Env = cleanRunnerEnv(binDir, "FAKE_NPM_LOG="+npmLog, "FAKE_NPM_BUILD_CREATE_DIST=1")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -397,7 +397,7 @@ func TestLocalRunnerBuildWeb(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(projectDir, "web", "node_modules")); err != nil {
 		t.Fatal(err)
 	}
-	failCmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"), "--build-web")
+	failCmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"), "--build-web")
 	failCmd.Env = cleanRunnerEnv(binDir)
 	failOut, err := failCmd.CombinedOutput()
 	if err == nil || !strings.Contains(string(failOut), "node_modules") {
@@ -414,7 +414,7 @@ func TestLocalRunnerChecksEmbeddedDist(t *testing.T) {
 	writeEnvFile(t, filepath.Join(projectDir, ".env"), "HOST=127.0.0.1\nPORT=8080\nDATA_DIR=./.local/data\nENABLE_EMBEDDED_DASHBOARD=true\nADMIN_PASSWORD=test-pass\nSECRET_KEY=0123456789abcdef0123456789abcdef\n")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	failCmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"))
+	failCmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"))
 	failCmd.Env = cleanRunnerEnv(binDir)
 	failOut, err := failCmd.CombinedOutput()
 	if err == nil || !strings.Contains(string(failOut), "dist") {
@@ -422,7 +422,7 @@ func TestLocalRunnerChecksEmbeddedDist(t *testing.T) {
 	}
 
 	writeEnvFile(t, filepath.Join(projectDir, ".env"), "HOST=127.0.0.1\nPORT=8080\nDATA_DIR=./.local/data\nENABLE_EMBEDDED_DASHBOARD=false\nEXTERNAL_DASHBOARD_URL=http://127.0.0.1:5173\nADMIN_PASSWORD=test-pass\nSECRET_KEY=0123456789abcdef0123456789abcdef\n")
-	okCmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"))
+	okCmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"))
 	okCmd.Env = cleanRunnerEnv(binDir)
 	if out, err := okCmd.CombinedOutput(); err != nil {
 		t.Fatalf("expected external dashboard mode to skip dist check, got err=%v output=%q", err, out)
@@ -441,7 +441,7 @@ func TestLocalRunnerLiveDevSupervision(t *testing.T) {
 
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"))
+		cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"))
 		cmd.Env = cleanRunnerEnv(
 			binDir,
 			"FAKE_GO_MODE=sleep",
@@ -474,7 +474,7 @@ func TestLocalRunnerLiveDevSupervision(t *testing.T) {
 
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"))
+		cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"))
 		cmd.Env = cleanRunnerEnv(
 			binDir,
 			"FAKE_GO_MODE=sleep",
@@ -499,7 +499,7 @@ func TestLocalRunnerLiveDevSupervision(t *testing.T) {
 
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"))
+		cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"))
 		cmd.Env = cleanRunnerEnv(
 			binDir,
 			"FAKE_GO_MODE=fail",
@@ -522,7 +522,7 @@ func TestLocalRunnerNoViteFlag(t *testing.T) {
 	npmLog := filepath.Join(projectDir, "npm.log")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"), "--no-vite")
+	cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"), "--no-vite")
 	cmd.Env = cleanRunnerEnv(binDir, "FAKE_NPM_LOG="+npmLog)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
@@ -543,11 +543,11 @@ func TestLocalRunnerInjectsVersionFromManifest(t *testing.T) {
 	buildLog := filepath.Join(projectDir, "go-build.log")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run-local.sh"))
+	cmd := exec.CommandContext(ctx, filepath.Join(projectDir, "scripts", "run.sh"))
 	cmd.Env = cleanRunnerEnv(binDir, "FAKE_GO_BUILD_LOG="+buildLog)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		t.Fatalf("run-local.sh failed: %v\n%s", err, output)
+		t.Fatalf("run.sh failed: %v\n%s", err, output)
 	}
 	logged, err := os.ReadFile(buildLog)
 	if err != nil {

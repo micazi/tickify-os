@@ -1,6 +1,9 @@
 # Runtime configuration and local data
+.env
 *.env
+*.env.*
 !.env.example
+.scripts/
 .local/
 *.db
 *.db-wal
@@ -8,5 +11,3 @@
 web/node_modules/
 .vite/
 .DS_Store
-
-

@@ -1,11 +1,11 @@
 #!/bin/sh
 set -eu
 
-project_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+project_dir=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 
 usage() {
 	cat <<'EOF'
-Usage: ./scripts/install-hooks.sh [options]
+Usage: ./scripts/admin/install-hooks.sh [options]
 
 Configure Git in tickify-os to use .githooks/ via core.hooksPath.
 

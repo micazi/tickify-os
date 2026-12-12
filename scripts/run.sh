@@ -6,7 +6,7 @@ project_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
 usage() {
 	cat <<'EOF'
-Usage: ./scripts/run-local.sh [options] [--] [tickify args...]
+Usage: ./scripts/run.sh [options] [--] [tickify args...]
 
 Options:
   -h, --help             Show this help message and exit
@@ -16,11 +16,11 @@ Options:
   --                     Pass remaining arguments directly to tickify
 
 Examples:
-  ./scripts/run-local.sh
-  ./scripts/run-local.sh --build-web
-  ./scripts/run-local.sh --no-vite
-  ./scripts/run-local.sh admin reset
-  LOG_LEVEL=debug ./scripts/run-local.sh --env-file .env.local
+  ./scripts/run.sh
+  ./scripts/run.sh --build-web
+  ./scripts/run.sh --no-vite
+  ./scripts/run.sh admin reset
+  LOG_LEVEL=debug ./scripts/run.sh --env-file .env.local
 EOF
 }
 

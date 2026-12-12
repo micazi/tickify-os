@@ -40,7 +40,7 @@ func TestTickFromEntityNotification(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %+v\nwant %+v", got, want)
 	}
-	// BR-003: a Notification carries no status or sub-object details on the wire.
+	// A Notification carries no status or sub-object details on the wire.
 	body := marshalMap(t, got)
 	for _, key := range []string{"progress", "decision", "status"} {
 		if _, ok := body[key]; ok {

@@ -1,4 +1,4 @@
-package tests_test
+package testing_test
 
 import (
 	"bytes"
@@ -8,6 +8,15 @@ import (
 	"strings"
 	"testing"
 )
+
+func moduleRoot(t *testing.T) string {
+	t.Helper()
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
 
 func initTempGitRepo(t *testing.T) string {
 	t.Helper()
@@ -76,18 +85,43 @@ func pathWithDir(binDir string) []string {
 	return []string{"PATH=" + binDir + string(os.PathListSeparator) + os.Getenv("PATH")}
 }
 
+func copyHook(t *testing.T, dir, hook string) string {
+	t.Helper()
+	delegates := map[string]string{
+		"pre-commit":  "scripts/commit/check-staged.sh",
+		"commit-msg":  "scripts/commit/check-message.sh",
+		"post-commit": "scripts/commit/update-changelog.sh",
+		"pre-push":    "scripts/test.sh",
+	}
+	if path := delegates[hook]; path != "" {
+		copyRepoFile(t, path, dir, path, 0755)
+	}
+	if hook == "pre-commit" {
+		for _, checker := range []string{"check-staged-files.mjs", "check-credentials.mjs"} {
+			path := filepath.Join("scripts", "shared", checker)
+			copyRepoFile(t, path, dir, path, 0644)
+		}
+	}
+	if hook == "commit-msg" {
+		path := filepath.Join("scripts", "shared", "check-commit-message.mjs")
+		copyRepoFile(t, path, dir, path, 0644)
+	}
+	path := filepath.Join(".githooks", hook)
+	return copyRepoFile(t, path, dir, path, 0755)
+}
+
 func copyAllHooksAndInstaller(t *testing.T, dir string) {
 	t.Helper()
-	copyRepoFile(t, "scripts/install-hooks.sh", dir, "scripts/install-hooks.sh", 0755)
+	copyRepoFile(t, "scripts/admin/install-hooks.sh", dir, "scripts/admin/install-hooks.sh", 0755)
 	for _, hook := range []string{"pre-commit", "commit-msg", "post-commit", "pre-push"} {
-		copyRepoFile(t, filepath.Join(".githooks", hook), dir, filepath.Join(".githooks", hook), 0755)
+		copyHook(t, dir, hook)
 	}
 }
 
 func TestInstallHooksScript(t *testing.T) {
 	repo := initTempGitRepo(t)
 	copyAllHooksAndInstaller(t, repo)
-	installer := filepath.Join(repo, "scripts", "install-hooks.sh")
+	installer := filepath.Join(repo, "scripts", "admin", "install-hooks.sh")
 
 	out, err := runScript(t, repo, installer, nil, "--help")
 	if err != nil {
@@ -134,7 +168,7 @@ func TestInstallHooksScript(t *testing.T) {
 func TestPreCommitHook(t *testing.T) {
 	t.Run("formatted and unformatted Go blobs", func(t *testing.T) {
 		repo := initTempGitRepo(t)
-		hook := copyRepoFile(t, ".githooks/pre-commit", repo, ".githooks/pre-commit", 0755)
+		hook := copyHook(t, repo, "pre-commit")
 
 		writeTestFile(t, repo, "main.go", "package main\n\nfunc main() {}\n", 0644)
 		runGit(t, repo, "add", "main.go")
@@ -163,7 +197,7 @@ func TestPreCommitHook(t *testing.T) {
 		}
 		for _, path := range forbidden {
 			repo := initTempGitRepo(t)
-			hook := copyRepoFile(t, ".githooks/pre-commit", repo, ".githooks/pre-commit", 0755)
+			hook := copyHook(t, repo, "pre-commit")
 			writeTestFile(t, repo, path, "secret\n", 0644)
 			runGit(t, repo, "add", "-f", path)
 			if out, err := runScript(t, repo, hook, nil); err == nil {
@@ -172,7 +206,7 @@ func TestPreCommitHook(t *testing.T) {
 		}
 
 		repo := initTempGitRepo(t)
-		hook := copyRepoFile(t, ".githooks/pre-commit", repo, ".githooks/pre-commit", 0755)
+		hook := copyHook(t, repo, "pre-commit")
 		writeTestFile(t, repo, ".env.example", "PORT=8080\n", 0644)
 		runGit(t, repo, "add", ".env.example")
 		if out, err := runScript(t, repo, hook, nil); err != nil {
@@ -183,7 +217,7 @@ func TestPreCommitHook(t *testing.T) {
 	t.Run("VERSION validation", func(t *testing.T) {
 		for _, bad := range []string{"v1.0.0", "1.0", "1.0.0+", "1.0.0-", "not-semver"} {
 			repo := initTempGitRepo(t)
-			hook := copyRepoFile(t, ".githooks/pre-commit", repo, ".githooks/pre-commit", 0755)
+			hook := copyHook(t, repo, "pre-commit")
 			writeTestFile(t, repo, "VERSION", bad+"\n", 0644)
 			runGit(t, repo, "add", "VERSION")
 			if out, err := runScript(t, repo, hook, nil); err == nil {
@@ -192,7 +226,7 @@ func TestPreCommitHook(t *testing.T) {
 		}
 		for _, good := range []string{"1.0.0-rc+26120212", "1.0.0", "1.2.3-beta.1+build.9"} {
 			repo := initTempGitRepo(t)
-			hook := copyRepoFile(t, ".githooks/pre-commit", repo, ".githooks/pre-commit", 0755)
+			hook := copyHook(t, repo, "pre-commit")
 			writeTestFile(t, repo, "VERSION", good, 0644)
 			runGit(t, repo, "add", "VERSION")
 			if out, err := runScript(t, repo, hook, nil); err != nil {
@@ -203,7 +237,7 @@ func TestPreCommitHook(t *testing.T) {
 
 	t.Run("web TypeScript and dist parity", func(t *testing.T) {
 		repo := initTempGitRepo(t)
-		hook := copyRepoFile(t, ".githooks/pre-commit", repo, ".githooks/pre-commit", 0755)
+		hook := copyHook(t, repo, "pre-commit")
 		writeTestFile(t, repo, "web/tsconfig.json", "{}\n", 0644)
 		writeTestFile(t, repo, "web/src/app.ts", "export const ok = 1;\n", 0644)
 		writeTestFile(t, repo, "web/node_modules/.bin/tsc", "#!/bin/sh\nexit 0\n", 0755)
@@ -240,10 +274,11 @@ func TestPreCommitHook(t *testing.T) {
 
 func TestCommitMsgHook(t *testing.T) {
 	repo := initTempGitRepo(t)
-	hook := copyRepoFile(t, ".githooks/commit-msg", repo, ".githooks/commit-msg", 0755)
+	hook := copyHook(t, repo, "commit-msg")
 
 	valid := []string{
 		"feat(api): add filter\n",
+		"fix(api.v2): accept shared scope syntax\n",
 		"fix!: breaking change\n",
 		"chore: bump version\n",
 		"Merge branch 'main'\n",
@@ -278,8 +313,8 @@ func TestCommitMsgHook(t *testing.T) {
 
 func TestCommitMsgReleaseChangelog(t *testing.T) {
 	repo := initTempGitRepo(t)
-	copyRepoFile(t, ".githooks/commit-msg", repo, ".githooks/commit-msg", 0755)
-	copyRepoFile(t, ".githooks/post-commit", repo, ".githooks/post-commit", 0755)
+	copyHook(t, repo, "commit-msg")
+	copyHook(t, repo, "post-commit")
 	runGit(t, repo, "config", "core.hooksPath", ".githooks")
 
 	// Reject when VERSION is missing or unstaged.
@@ -387,9 +422,9 @@ func TestCommitMsgReleaseChangelog(t *testing.T) {
 
 func TestPrePushHook(t *testing.T) {
 	repo := initTempGitRepo(t)
-	hook := copyRepoFile(t, ".githooks/pre-push", repo, ".githooks/pre-push", 0755)
+	hook := copyHook(t, repo, "pre-push")
 	writeTestFile(t, repo, "README.md", "hello\n", 0644)
-	runGit(t, repo, "add", ".githooks/pre-push", "README.md")
+	runGit(t, repo, "add", ".githooks/pre-push", "scripts/test.sh", "README.md")
 	runGit(t, repo, "commit", "-m", "chore: initial commit")
 
 	binDir := t.TempDir()
@@ -423,150 +458,6 @@ func TestPrePushHook(t *testing.T) {
 	if _, err := runScript(t, repo, hook, pathWithDir(binDir)); err == nil {
 		t.Fatalf("expected pre-push to fail when npm test fails")
 	}
-}
-
-func TestReleaseImageScript(t *testing.T) {
-	relScript := filepath.Join(".local", "scripts", "release-image.sh")
-	if _, err := os.Stat(filepath.Join(moduleRoot(t), relScript)); os.IsNotExist(err) {
-		t.Skip("local-only .local/scripts/release-image.sh not present in this checkout")
-	}
-
-	setupReleaseRepo := func(t *testing.T, version string) (string, string, string) {
-		t.Helper()
-		repo := initTempGitRepo(t)
-		script := copyRepoFile(t, relScript, repo, relScript, 0755)
-		writeTestFile(t, repo, ".gitignore", ".local/\n", 0644)
-		writeTestFile(t, repo, "VERSION", version, 0644)
-		runGit(t, repo, "add", ".gitignore", "VERSION")
-		runGit(t, repo, "commit", "-m", "chore: initial release setup")
-
-		binDir := t.TempDir()
-		logFile := filepath.Join(t.TempDir(), "release.log")
-		writeTestFile(t, binDir, "docker", "#!/bin/sh\nprintf 'docker %s\\n' \"$*\" >> \""+logFile+"\"\nexit 0\n", 0755)
-		writeTestFile(t, binDir, "gh", "#!/bin/sh\nprintf 'gh %s\\n' \"$*\" >> \""+logFile+"\"\nexit 0\n", 0755)
-		return repo, script, binDir + "|" + logFile
-	}
-
-	t.Run("--help", func(t *testing.T) {
-		repo, script, binAndLog := setupReleaseRepo(t, "1.0.0-rc+26120212")
-		binDir, _, _ := strings.Cut(binAndLog, "|")
-		out, err := runScript(t, repo, script, pathWithDir(binDir), "--help")
-		if err != nil {
-			t.Fatalf("--help failed: %v\n%s", err, out)
-		}
-		if !strings.Contains(out, "Usage:") || !strings.Contains(out, "--latest") || !strings.Contains(out, "--publish") {
-			t.Fatalf("unexpected --help output:\n%s", out)
-		}
-	})
-
-	t.Run("preflight guards", func(t *testing.T) {
-		repo, script, binAndLog := setupReleaseRepo(t, "1.0.0-rc+26120212")
-		binDir, _, _ := strings.Cut(binAndLog, "|")
-
-		// Missing tag.
-		if out, err := runScript(t, repo, script, pathWithDir(binDir), "--no-fetch"); err == nil {
-			t.Fatalf("expected missing tag to fail, output:\n%s", out)
-		}
-
-		// Tag pointing to non-HEAD commit.
-		runGit(t, repo, "tag", "-a", "v1.0.0-rc", "-m", "old tag")
-		writeTestFile(t, repo, "README.md", "next\n", 0644)
-		runGit(t, repo, "add", "README.md")
-		runGit(t, repo, "commit", "-m", "docs: add readme")
-		if out, err := runScript(t, repo, script, pathWithDir(binDir), "--no-fetch"); err == nil {
-			t.Fatalf("expected tag not on HEAD to fail, output:\n%s", out)
-		}
-
-		// Move tag to HEAD, then test dirty working tree.
-		runGit(t, repo, "tag", "-f", "-a", "v1.0.0-rc", "-m", "head tag")
-		writeTestFile(t, repo, "untracked.txt", "dirty\n", 0644)
-		if out, err := runScript(t, repo, script, pathWithDir(binDir), "--no-fetch"); err == nil {
-			t.Fatalf("expected dirty tree to fail, output:\n%s", out)
-		}
-		if err := os.Remove(filepath.Join(repo, "untracked.txt")); err != nil {
-			t.Fatal(err)
-		}
-
-		// --latest blocked on prerelease without --force-latest.
-		if out, err := runScript(t, repo, script, pathWithDir(binDir), "--no-fetch", "--latest", "--dry-run"); err == nil {
-			t.Fatalf("expected --latest on prerelease to fail, output:\n%s", out)
-		}
-
-		// --dry-run succeeds on valid prerelease and does not invoke docker buildx build.
-		out, err := runScript(t, repo, script, pathWithDir(binDir), "--no-fetch", "--dry-run")
-		if err != nil {
-			t.Fatalf("expected --dry-run to succeed: %v\n%s", err, out)
-		}
-		if !strings.Contains(out, "docker buildx build --platform linux/amd64,linux/arm64 -t ghcr.io/micazi/tickify-os:1.0.0-rc") || !strings.Contains(out, "--push .") {
-			t.Fatalf("unexpected --dry-run output:\n%s", out)
-		}
-		_, logFile, _ := strings.Cut(binAndLog, "|")
-		if logData, readErr := os.ReadFile(logFile); readErr == nil && strings.Contains(string(logData), "buildx build") {
-			t.Fatalf("--dry-run must not execute docker buildx build, log:\n%s", string(logData))
-		}
-
-		// --force-latest allows --latest on prerelease in --dry-run.
-		out, err = runScript(t, repo, script, pathWithDir(binDir), "--no-fetch", "--latest", "--force-latest", "--dry-run")
-		if err != nil {
-			t.Fatalf("expected --force-latest to succeed: %v\n%s", err, out)
-		}
-		if !strings.Contains(out, "-t ghcr.io/micazi/tickify-os:latest") {
-			t.Fatalf("expected :latest tag in --dry-run output:\n%s", out)
-		}
-	})
-
-	t.Run("stable release push and publish with shims", func(t *testing.T) {
-		repo, script, binAndLog := setupReleaseRepo(t, "1.0.0+26120301\n")
-		binDir, logFile, _ := strings.Cut(binAndLog, "|")
-		runGit(t, repo, "tag", "-a", "v1.0.0", "-m", "v1.0.0")
-		headSHA := runGit(t, repo, "rev-parse", "HEAD")
-
-		out, err := runScript(t, repo, script, pathWithDir(binDir), "--no-fetch", "--latest", "--publish")
-		if err != nil {
-			t.Fatalf("release-image.sh failed: %v\n%s", err, out)
-		}
-		logBytes, err := os.ReadFile(logFile)
-		if err != nil {
-			t.Fatal(err)
-		}
-		logText := string(logBytes)
-		expectedParts := []string{
-			"docker buildx version",
-			"docker buildx build --platform linux/amd64,linux/arm64",
-			"-t ghcr.io/micazi/tickify-os:1.0.0",
-			"-t ghcr.io/micazi/tickify-os:latest",
-			"--label org.opencontainers.image.version=1.0.0",
-			"--label org.opencontainers.image.revision=" + headSHA,
-			"--label org.opencontainers.image.source=https://github.com/micazi/tickify-os",
-			"--push .",
-			"gh release edit v1.0.0 --draft=false",
-		}
-		for _, want := range expectedParts {
-			if !strings.Contains(logText, want) {
-				t.Fatalf("expected %q in shim log:\n%s", want, logText)
-			}
-		}
-	})
-
-	t.Run("fetches tags from default gh remote", func(t *testing.T) {
-		repo, script, binAndLog := setupReleaseRepo(t, "1.0.0\n")
-		binDir, _, _ := strings.Cut(binAndLog, "|")
-		bare := filepath.Join(t.TempDir(), "remote.git")
-		runGit(t, t.TempDir(), "init", "--bare", bare)
-		runGit(t, repo, "remote", "add", "gh", bare)
-		runGit(t, repo, "push", "gh", "master")
-		runGit(t, repo, "tag", "-a", "v1.0.0", "-m", "v1.0.0")
-		runGit(t, repo, "push", "gh", "v1.0.0")
-		runGit(t, repo, "tag", "-d", "v1.0.0")
-
-		out, err := runScript(t, repo, script, pathWithDir(binDir), "--dry-run")
-		if err != nil {
-			t.Fatalf("expected release-image.sh to fetch v1.0.0 from gh remote: %v\n%s", err, out)
-		}
-		if !strings.Contains(out, "ghcr.io/micazi/tickify-os:1.0.0") {
-			t.Fatalf("unexpected output:\n%s", out)
-		}
-	})
 }
 
 func TestCIWorkflowDefinition(t *testing.T) {
