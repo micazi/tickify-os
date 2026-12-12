@@ -10,6 +10,8 @@ import (
 
 type deviceRepo struct{ q queryer }
 
+const deviceColumns = `id, name, platform, platform_version, app_version, token_prefix, created_at, last_seen_at, enc_public_key, push_token, push_env, push_status`
+
 func (r deviceRepo) PrunePairings(ctx context.Context, cutoffUnix int64) error {
 	_, err := r.q.ExecContext(ctx, `DELETE FROM device_pairings WHERE (consumed_at IS NOT NULL AND consumed_at <= ?) OR expires_at <= ?`, cutoffUnix, cutoffUnix)
 	return err
@@ -38,16 +40,17 @@ func (r deviceRepo) FindPairingByID(ctx context.Context, id string) (entities.De
 		devPrefix      sql.NullString
 		devCreatedAt   sql.NullInt64
 		devLastSeen    sql.NullInt64
+		devEncKey      sql.NullString
 	)
 	err := r.q.QueryRowContext(ctx, `
 		SELECT p.id, p.code_hash, p.created_at, p.expires_at, p.consumed_at,
-		       d.id, d.name, d.platform, d.platform_version, d.app_version, d.token_prefix, d.created_at, d.last_seen_at
+		       d.id, d.name, d.platform, d.platform_version, d.app_version, d.token_prefix, d.created_at, d.last_seen_at, d.enc_public_key
 		FROM device_pairings p
 		LEFT JOIN connected_devices d ON d.id = p.device_id
 		WHERE p.id = ?
 	`, id).Scan(
 		&p.ID, &p.CodeHash, &p.CreatedAt, &p.ExpiresAt, &consumedAt,
-		&devID, &devName, &devPlatform, &devPlatformVer, &devAppVer, &devPrefix, &devCreatedAt, &devLastSeen,
+		&devID, &devName, &devPlatform, &devPlatformVer, &devAppVer, &devPrefix, &devCreatedAt, &devLastSeen, &devEncKey,
 	)
 	if err != nil {
 		return entities.DevicePairing{}, mapErr(err)
@@ -67,6 +70,7 @@ func (r deviceRepo) FindPairingByID(ctx context.Context, id string) (entities.De
 			CreatedAt:       time.Unix(devCreatedAt.Int64, 0).UTC().Format(time.RFC3339),
 			LastSeenAt:      time.Unix(devLastSeen.Int64, 0).UTC().Format(time.RFC3339),
 			LastSeenUnix:    devLastSeen.Int64,
+			EncPublicKey:    devEncKey.String,
 		}
 	}
 	return p, nil
@@ -112,9 +116,9 @@ func (r deviceRepo) CancelPairing(ctx context.Context, id string) (bool, bool, e
 
 func (r deviceRepo) InsertDevice(ctx context.Context, dev entities.ConnectedDevice, tokenHash string, createdAtUnix int64) (entities.ConnectedDevice, error) {
 	_, err := r.q.ExecContext(ctx, `
-		INSERT INTO connected_devices (id, name, platform, platform_version, app_version, token_hash, token_prefix, created_at, last_seen_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`, dev.ID, dev.Name, string(dev.Platform), dev.PlatformVersion, dev.AppVersion, tokenHash, dev.TokenPrefix, createdAtUnix, createdAtUnix)
+		INSERT INTO connected_devices (id, name, platform, platform_version, app_version, token_hash, token_prefix, created_at, last_seen_at, enc_public_key)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`, dev.ID, dev.Name, string(dev.Platform), dev.PlatformVersion, dev.AppVersion, tokenHash, dev.TokenPrefix, createdAtUnix, createdAtUnix, dev.EncPublicKey)
 	if err != nil {
 		return entities.ConnectedDevice{}, err
 	}
@@ -132,9 +136,13 @@ func scanDevice(scanner interface{ Scan(...any) error }) (entities.ConnectedDevi
 		createdAt int64
 		lastSeen  int64
 	)
-	if err := scanner.Scan(&dev.ID, &dev.Name, &platform, &dev.PlatformVersion, &dev.AppVersion, &dev.TokenPrefix, &createdAt, &lastSeen); err != nil {
+	var pushEnv, pushStatus string
+	if err := scanner.Scan(&dev.ID, &dev.Name, &platform, &dev.PlatformVersion, &dev.AppVersion, &dev.TokenPrefix, &createdAt, &lastSeen,
+		&dev.EncPublicKey, &dev.PushToken, &pushEnv, &pushStatus); err != nil {
 		return entities.ConnectedDevice{}, err
 	}
+	dev.PushEnv = entities.PushEnv(pushEnv)
+	dev.PushStatus = entities.DevicePushStatus(pushStatus)
 	dev.Platform = entities.DevicePlatform(platform)
 	dev.CreatedAt = time.Unix(createdAt, 0).UTC().Format(time.RFC3339)
 	dev.LastSeenAt = time.Unix(lastSeen, 0).UTC().Format(time.RFC3339)
@@ -143,13 +151,13 @@ func scanDevice(scanner interface{ Scan(...any) error }) (entities.ConnectedDevi
 }
 
 func (r deviceRepo) FindDeviceByTokenHash(ctx context.Context, tokenHash string) (entities.ConnectedDevice, error) {
-	row := r.q.QueryRowContext(ctx, `SELECT id, name, platform, platform_version, app_version, token_prefix, created_at, last_seen_at FROM connected_devices WHERE token_hash = ?`, tokenHash)
+	row := r.q.QueryRowContext(ctx, `SELECT `+deviceColumns+` FROM connected_devices WHERE token_hash = ?`, tokenHash)
 	dev, err := scanDevice(row)
 	return dev, mapErr(err)
 }
 
 func (r deviceRepo) FindDeviceByID(ctx context.Context, id string) (entities.ConnectedDevice, error) {
-	row := r.q.QueryRowContext(ctx, `SELECT id, name, platform, platform_version, app_version, token_prefix, created_at, last_seen_at FROM connected_devices WHERE id = ?`, id)
+	row := r.q.QueryRowContext(ctx, `SELECT `+deviceColumns+` FROM connected_devices WHERE id = ?`, id)
 	dev, err := scanDevice(row)
 	return dev, mapErr(err)
 }
@@ -160,7 +168,7 @@ func (r deviceRepo) TouchDeviceLastSeen(ctx context.Context, id string, nowUnix,
 }
 
 func (r deviceRepo) ListDevices(ctx context.Context) ([]entities.ConnectedDevice, error) {
-	rows, err := r.q.QueryContext(ctx, `SELECT id, name, platform, platform_version, app_version, token_prefix, created_at, last_seen_at FROM connected_devices ORDER BY created_at DESC, id`)
+	rows, err := r.q.QueryContext(ctx, `SELECT `+deviceColumns+` FROM connected_devices ORDER BY created_at DESC, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -211,5 +219,28 @@ func (r deviceRepo) DeleteAllDevicesAndPairings(ctx context.Context) error {
 
 func (r deviceRepo) DeletePendingPairings(ctx context.Context) error {
 	_, err := r.q.ExecContext(ctx, `DELETE FROM device_pairings WHERE consumed_at IS NULL`)
+	return err
+}
+
+func (r deviceRepo) SetDevicePushToken(ctx context.Context, id string, env entities.PushEnv, token string, nowUnix int64) (bool, error) {
+	result, err := r.q.ExecContext(ctx, `UPDATE connected_devices SET push_token = ?, push_env = ?, push_status = '', push_updated_at = ? WHERE id = ?`, token, string(env), nowUnix, id)
+	if err != nil {
+		return false, err
+	}
+	affected, err := result.RowsAffected()
+	return affected == 1, err
+}
+
+func (r deviceRepo) ClearDevicePushToken(ctx context.Context, id string, nowUnix int64) (bool, error) {
+	result, err := r.q.ExecContext(ctx, `UPDATE connected_devices SET push_token = '', push_env = '', push_status = '', push_updated_at = ? WHERE id = ?`, nowUnix, id)
+	if err != nil {
+		return false, err
+	}
+	affected, err := result.RowsAffected()
+	return affected == 1, err
+}
+
+func (r deviceRepo) SetDevicePushStatus(ctx context.Context, id string, status entities.DevicePushStatus) error {
+	_, err := r.q.ExecContext(ctx, `UPDATE connected_devices SET push_status = ? WHERE id = ?`, string(status), id)
 	return err
 }

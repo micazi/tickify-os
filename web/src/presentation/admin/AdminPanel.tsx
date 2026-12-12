@@ -10,6 +10,7 @@ import { PreferencesTab, createPreferencesControls } from "./PreferencesTab";
 import { BrandingTab, createBrandingControls } from "./BrandingTab";
 import { TopicsTab, createTopicsControls } from "./TopicsTab";
 import { AboutTab } from "./AboutTab";
+import { PushTab } from "./PushTab";
 import { ConnectedDevices } from "../devices/ConnectedDevices";
 
 export function AdminPanel(props: AdminPanelProps) {
@@ -46,7 +47,7 @@ export function AdminPanel(props: AdminPanelProps) {
 
   return <I18nProvider locale={language()}><Tabs value={tab()} onChange={openTab} orientation={vertical() ? "vertical" : "horizontal"} activationMode="manual" class="tickify-admin">
     <TabsList aria-label={props.t("admin.title")} class="tickify-admin-nav">
-      <For each={["account", "devices", "preferences", "branding", "topics", "about"] as const}>{(choice) =>
+      <For each={["account", "devices", "push", "preferences", "branding", "topics", "about"] as const}>{(choice) =>
         <TabsTrigger value={choice} class="tickify-admin-tab">
           {props.t(`admin.${choice}_tab`)}
         </TabsTrigger>}
@@ -73,6 +74,10 @@ export function AdminPanel(props: AdminPanelProps) {
         timeZone={props.account.time_zone}
         publicURL={props.system.public_url}
       />
+    </TabsContent>
+
+    <TabsContent ref={(element) => { panes.push = element; }} value="push" class="tickify-admin-pane">
+      <PushTab services={props.services} t={props.t} language={language()} />
     </TabsContent>
 
     <TabsContent ref={(element) => { panes.topics = element; }} value="topics" class="tickify-admin-pane">

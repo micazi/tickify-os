@@ -18,4 +18,5 @@ export const deviceRepository: DeviceRepository = {
   rename: (id, name) => api(devicePath(id), { method: "PATCH", body: JSON.stringify({ name }) }),
   revoke: (id) => api(devicePath(id), { method: "DELETE" }),
   revokeAll: () => api(devices + "/revoke-all", { method: "POST" }),
+  testPush: async (id) => { await api(devicePath(id) + "/test-push", { method: "POST" }); },
 };

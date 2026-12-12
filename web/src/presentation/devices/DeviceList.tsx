@@ -7,6 +7,9 @@ import { Field, FieldLabel } from "@/presentation/components/ui/field";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/presentation/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/presentation/components/ui/alert-dialog";
 import Pencil from "lucide-solid/icons/pencil";
+import Lock from "lucide-solid/icons/lock";
+import Send from "lucide-solid/icons/send";
+import { Badge } from "@/presentation/components/ui/badge";
 import Smartphone from "lucide-solid/icons/smartphone";
 import Trash2 from "lucide-solid/icons/trash";
 import type { ConnectedDevice } from "../../domain/devices";
@@ -17,7 +20,7 @@ export function DeviceList(props: Pick<DeviceProps, "t" | "language" | "timeZone
     devices, loading, loadError, devicesBusy, now,
     renameTarget, setRenameTarget, renameValue, setRenameValue, renameError,
     setRenameError, formatDate, refreshDevices, submitRename, revokeDevice,
-    revokeAllDevices,
+    revokeAllDevices, sendTestPush,
   } = props.controller;
   const platformLabel = (platform: ConnectedDevice["platform"]) => props.t(`devices.platform_${platform}`);
   const absoluteDate = (value: string) => new Date(value).toLocaleString(props.language, { timeZone: props.timeZone });
@@ -53,7 +56,15 @@ export function DeviceList(props: Pick<DeviceProps, "t" | "language" | "timeZone
                     <li class="tickify-device-row">
                       <Smartphone aria-hidden="true" class="mt-1 size-4 shrink-0 tickify-muted" />
                       <div class="min-w-0 flex-1">
-                        <p class="font-medium wrap-anywhere">{device.name}</p>
+                        <p class="flex flex-wrap items-center gap-2 font-medium wrap-anywhere">
+                          {device.name}
+                          <Show when={device.encrypted}>
+                            <Badge variant="secondary" class="gap-1" title={props.t("devices.encrypted_help")}>
+                              <Lock aria-hidden="true" class="size-3" />
+                              {props.t("devices.encrypted")}
+                            </Badge>
+                          </Show>
+                        </p>
                         <p class="mt-1 text-xs tickify-muted">
                           <Show when={platformSummary(device)}>{(label) => <span>{label()} · </span>}</Show>
                           <time dateTime={device.last_seen_at} title={absoluteDate(device.last_seen_at)}>
@@ -65,8 +76,24 @@ export function DeviceList(props: Pick<DeviceProps, "t" | "language" | "timeZone
                             {props.t("devices.app_version", { version: device.app_version })}
                           </p>
                         </Show>
+                        <Show when={device.push}>
+                          {(state) => <p class="mt-0.5 text-xs tickify-muted">{props.t(`devices.push_${state()}`)}</p>}
+                        </Show>
                       </div>
                       <div class="tickify-device-actions">
+                        <Show when={device.push === "ready"}>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            disabled={devicesBusy()}
+                            aria-label={props.t("devices.test_push_named", { name: device.name })}
+                            onClick={() => void sendTestPush(device.id)}
+                          >
+                            <Send aria-hidden="true" class="size-4" />
+                            {props.t("devices.test_push")}
+                          </Button>
+                        </Show>
                         <Button
                           type="button"
                           variant="ghost"

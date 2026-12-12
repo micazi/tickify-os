@@ -2,7 +2,7 @@
 
 ## Configuration
 
-The binary reads its process environment. [The local runner](../scripts/run-local.sh) loads the private `.env` file. [Docker Compose](../docker-compose.dev.yaml) interpolates the current shell and `.env`, then passes the variables listed in the service's `environment` block. Shell values can override the file in both setups.
+The binary reads its process environment. [The local runner](../scripts/run.sh) loads the private `.env` file. [Docker Compose](../docker-compose.dev.yaml) interpolates the current shell and `.env`, then passes the variables listed in the service's `environment` block. Shell values can override the file in both setups.
 
 | Variable | Behavior |
 | --- | --- |
@@ -17,6 +17,7 @@ The binary reads its process environment. [The local runner](../scripts/run-loca
 | `EXTERNAL_DASHBOARD_URL` | Required in external-dashboard mode. Use a canonical HTTP(S) origin with no path beyond an optional trailing slash, and omit credentials, query strings, and fragments. Use ASCII/Punycode for internationalized domains. |
 | `IS_REVERSE_PROXIED` | Defaults to `false`. Enable only behind a trusted proxy that controls forwarded headers; `X-Forwarded-Proto: https` automatically marks session cookies `Secure`. See [HTTPS reverse proxy](DEPLOYMENT.md#https-reverse-proxy). |
 | `RATE_LIMIT_ADMIN_LOGIN` | Defaults to `true`. Blocks admin login for 5 minutes after 5 consecutive failed attempts. Set to `false` to disable built-in admin login rate limiting (for example, when another layer protects login or during isolated testing). Mobile device pairing rate limiting remains enabled. |
+| `PUSH_RELAY_URL` | Optional. Overrides the push relay origin (default `https://relay.tickify.dev`). Use `https`; `http` is accepted only for `localhost` testing. The relay is off until a relay key is saved in Admin > Push, and it only ever receives end-to-end encrypted payloads (see [Push relay](API.md#push-relay)). |
 | `LOG_LEVEL` | `debug`, `info`, `warn`, or `error`. Default `info`. |
 | `LOG_FORMAT` | `json` or `text`. Default `json`; the sample `.env` selects `text`. |
 
@@ -94,7 +95,7 @@ If locked out, set `ADMIN_PASSWORD` to a strong recovery password and stop the r
 For a local runner:
 
 ~~~sh
-./scripts/run-local.sh admin reset
+./scripts/run.sh admin reset
 ~~~
 
 For a standalone binary, supply the same runtime environment and data directory as the server, then run `./tickify admin reset`.

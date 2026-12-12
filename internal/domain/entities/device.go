@@ -36,6 +36,10 @@ type ConnectedDevice struct {
 	CreatedAt       string
 	LastSeenAt      string
 	LastSeenUnix    int64
+	EncPublicKey    string // base64url X25519 public key; empty for apps without E2EE
+	PushToken       string
+	PushEnv         PushEnv
+	PushStatus      DevicePushStatus
 }
 
 // PairingStatus reports the lifecycle state of a one-time pairing code.
@@ -80,6 +84,7 @@ type PairDeviceInput struct {
 	Platform        string
 	PlatformVersion string
 	AppVersion      string
+	EncPublicKey    string
 }
 
 // PairedDeviceResult is returned once when a mobile app redeems a pairing code.
@@ -87,12 +92,24 @@ type PairedDeviceResult struct {
 	Device         ConnectedDevice
 	Token          string
 	ServerTimeZone string
+	ServerSignKey  string // base64url Ed25519 public key; empty when the device paired without E2EE
 }
 
 // DeviceSelfSummary is returned to a connected device querying its own status.
 type DeviceSelfSummary struct {
 	Device         ConnectedDevice
 	ServerTimeZone string
+	ServerSignKey  string // base64url Ed25519 public key; empty unless the device is encrypted
+	Relay          RelaySummary
+}
+
+// RelaySummary is what a paired device may know about the server's push relay:
+// whether it is set up, the last check, and usage. Never the key.
+type RelaySummary struct {
+	Configured bool
+	Check      RelayCheck
+	Used       int64 // this month's usage as of now (see RelayCheck.UsageAt)
+	ResetsAt   int64
 }
 
 // AuthKind distinguishes web admin cookie sessions from paired device tokens.

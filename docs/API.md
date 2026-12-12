@@ -174,3 +174,43 @@ Public operation errors use `application/problem+json`. Use the response status 
 | 503 | A graceful server shutdown ended a waiting Decision request. Retry with the original request after restart. |
 
 If a browser sends an incompatible `Origin`, Tickify can reject the request with 403 and a plain-text `origin not allowed` body before checking the key. See [deployment configuration](DEPLOYMENT.md#external-dashboard) for permitted dashboard origins.
+
+## Push relay
+
+The push relay delivers alerts to paired phones while the app is closed. It is opt-in: Tickify OS makes no outbound calls until an administrator saves a relay key in **Admin → Push**. Without one, the app keeps its live connection instead. The relay never sees Tick content.
+
+### How it works
+
+1. **Pairing.** The app makes an X25519 key pair and sends the public half as `enc_public_key` in `POST /api/v1/devices/pair`. The response includes the server's Ed25519 public key (`server.sign_public_key`), which the app pins.
+2. **Sealing.** For each alert and each device, the server makes an ephemeral X25519 key and derives a key with HKDF-SHA256 (info `tickify-sealed-v1`). It encrypts a small JSON payload of at most 2,048 bytes with ChaCha20-Poly1305, bound to the device ID, and signs the envelope with Ed25519. The result is one base64url string (`sealed`, sealed-v1).
+3. **Forwarding.** Tickify OS sends the sealed strings with each device's push token to the relay. The relay checks the envelope format and forwards only the ciphertext to FCM (Android) or APNs (iOS).
+4. **Opening.** The phone verifies the signature, decrypts with its private key, and shows the alert. It drops a push that fails either check or is older than 24 hours.
+
+### Relay endpoints
+
+Every call needs `Authorization: Bearer <relay key>` and `Tickify-Instance: <instance id>`. A key binds to the first instance that uses it.
+
+| Method | Path | Accepts | Returns |
+| --- | --- | --- | --- |
+| GET | `/v1/ping` | No body. | The key's name, the deliverable platforms (`android`, `ios`), and the `plan` block: `name`, `monthly_cap` (null when unlimited), `used_this_month`, `resets_at`. |
+| POST | `/v1/push` | `targets`: 1–20 items, each with `platform` (`android` or `ios`), `env` (`fcm`, `apns-sandbox` or `apns-production`), `token`, and `sealed` (at most 3,000 characters). Optional: `urgent`, `collapse_key` (at most 64 characters), `ttl_seconds` (0–86400, default 3600). The body is at most 64 KB. | `results` in request order, each with a `status` and an optional `error` and `retry_after`, plus the `plan` block after the batch. |
+
+Per-target statuses:
+
+- `sent`: delivered to FCM or APNs. Only sent pushes count toward the monthly usage.
+- `invalid_token`: the token is dead, so Tickify OS deletes it.
+- `retry`: try again later, after `retry_after` seconds when it is set.
+- `unsupported`: the relay cannot deliver to that platform yet. Tickify OS keeps the token and skips the relay for it.
+
+Errors use `{"error": "...", "message": "..."}`. A missing, revoked, or wrongly bound key returns 401 (`unauthorized`). The burst limit returns 429 (`rate_limited`) with `Retry-After`. An overloaded or briefly unavailable relay returns 503 (`overloaded` or `unavailable`) with `Retry-After`, and nothing is sent or counted. `GET /healthz` needs no key.
+
+### Tickify OS side
+
+- `PUSH_RELAY_URL` overrides the relay origin (default `https://relay.tickify.dev`). See [Operations](OPERATIONS.md).
+- `PUT /api/v1/devices/me/push` (device token) registers the device's push token as `{"env": "fcm" | "apns-sandbox" | "apns-production", "token": "..."}`. `DELETE` on the same path removes it. `GET /api/v1/devices/me` reports `push_relay` status and this month's usage.
+- Admin endpoints (dashboard session):
+  - `GET /api/v1/admin/push-relay` returns the relay status and key prefix.
+  - `PUT /api/v1/admin/push-relay` saves `{"key": "..."}`.
+  - `DELETE /api/v1/admin/push-relay` removes the key.
+  - `POST /api/v1/admin/push-relay/test` checks the connection.
+  - `POST /api/v1/admin/devices/{id}/test-push` sends a test alert to one device.

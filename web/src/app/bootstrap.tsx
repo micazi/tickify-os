@@ -2,6 +2,7 @@ import { catalogRepository } from "../data/catalog-repository";
 import "../presentation/style.css";
 import { feedRepository } from "../data/feed/repository";
 import { deviceRepository } from "../data/device-repository";
+import { pushRepository } from "../data/push-repository";
 import { render } from "solid-js/web";
 import { App } from "../presentation/shell/App";
 import { accountRepository, appearanceRepository } from "../data/admin-repositories";
@@ -17,6 +18,7 @@ export function mountDashboard(root: HTMLElement) {
     catalog: catalogRepository,
     feed: feedRepository,
     devices: deviceRepository,
+    push: pushRepository,
     release: releaseRepository,
     settings: createLocalSettings(),
   };

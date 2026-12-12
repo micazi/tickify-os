@@ -21,6 +21,18 @@ type options struct {
 	shutdownCh          <-chan struct{}
 	secretKey           string
 	adminLoginRateLimit bool
+	pushGateway         ports.PushGateway
+	relayURL            string
+}
+
+// WithPushGateway sets the outbound push relay client.
+func WithPushGateway(gateway ports.PushGateway) Option {
+	return func(o *options) { o.pushGateway = gateway }
+}
+
+// WithRelayURL overrides the push relay base URL (PUSH_RELAY_URL).
+func WithRelayURL(url string) Option {
+	return func(o *options) { o.relayURL = url }
 }
 
 // WithClock overrides the time source used by use cases.
@@ -73,6 +85,7 @@ type Bundle struct {
 	Admin         *AdminUseCases
 	Appearance    *AppearanceUseCases
 	Devices       *DeviceUseCases
+	Push          *PushUseCases
 }
 
 // New constructs a Bundle bound to txRunner.
@@ -85,6 +98,11 @@ func New(txRunner ports.TransactionRunner, opts ...Option) *Bundle {
 		if opt != nil {
 			opt(&cfg)
 		}
+	}
+	push := newPushUseCases(txRunner, cfg.clock, cfg.secretKey, cfg.pushGateway, cfg.relayURL)
+	if cfg.pushGateway != nil {
+		// Committed Ticks also reach the push worker (alert rules, non-blocking).
+		cfg.publisher = fanoutPublisher{first: cfg.publisher, push: push}
 	}
 	decisions := &DecisionUseCases{
 		txRunner:   txRunner,
@@ -102,7 +120,8 @@ func New(txRunner ports.TransactionRunner, opts ...Option) *Bundle {
 		Feed:          &FeedUseCases{txRunner: txRunner, clock: cfg.clock, decisions: decisions, historyPublisher: cfg.historyPublisher, secretKey: cfg.secretKey},
 		Admin:         &AdminUseCases{txRunner: txRunner, clock: cfg.clock, secretKey: cfg.secretKey, disableLoginRateLimit: !cfg.adminLoginRateLimit},
 		Appearance:    &AppearanceUseCases{txRunner: txRunner},
-		Devices:       &DeviceUseCases{txRunner: txRunner, clock: cfg.clock},
+		Devices:       &DeviceUseCases{txRunner: txRunner, clock: cfg.clock, secretKey: cfg.secretKey},
+		Push:          push,
 	}
 }
 
@@ -153,4 +172,16 @@ func withTickerTx[T ports.ReadTx](ctx context.Context, run func(context.Context,
 		return fmt.Errorf("%w: %w", entities.ErrKeyLookup, err)
 	}
 	return err
+}
+
+type fanoutPublisher struct {
+	first ports.EventPublisher
+	push  *PushUseCases
+}
+
+func (f fanoutPublisher) Publish(tick entities.Tick) {
+	if f.first != nil {
+		f.first.Publish(tick)
+	}
+	f.push.Publish(tick)
 }

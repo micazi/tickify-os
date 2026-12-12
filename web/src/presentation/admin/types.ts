@@ -3,7 +3,7 @@ import type { DashboardServices } from "../../domain/services";
 import type { Topic } from "../../domain/models";
 
 export type AdminPanelProps = {
-  services: Pick<DashboardServices, "account" | "appearance" | "catalog" | "devices" | "release">;
+  services: Pick<DashboardServices, "account" | "appearance" | "catalog" | "devices" | "push" | "release">;
   account: AdminAccount;
   appearance: Appearance;
   system: SystemInfo;

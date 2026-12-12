@@ -32,6 +32,7 @@ const (
 type DeviceUseCases struct {
 	txRunner         ports.TransactionRunner
 	clock            ports.Clock
+	secretKey        string
 	pairMu           sync.Mutex
 	pairFailures     int
 	pairBlockedUntil time.Time
@@ -219,6 +220,12 @@ func (uc *DeviceUseCases) PairDevice(ctx context.Context, input entities.PairDev
 	if err != nil {
 		return entities.PairedDeviceResult{}, err
 	}
+	encKey := strings.TrimSpace(input.EncPublicKey)
+	if encKey != "" {
+		if _, ok := entities.DecodeX25519PublicKey(encKey); !ok {
+			return entities.PairedDeviceResult{}, entities.InvalidInput("enc_public_key must be a base64url X25519 public key")
+		}
+	}
 
 	canonical, ok := entities.NormalizePairingCode(input.Code)
 	if !ok {
@@ -242,6 +249,7 @@ func (uc *DeviceUseCases) PairDevice(ctx context.Context, input entities.PairDev
 	var (
 		savedDevice entities.ConnectedDevice
 		timeZone    string
+		signPub     string
 	)
 	err = uc.txRunner.Write(ctx, func(tx ports.WriteTx) error {
 		pairingID, findErr := tx.Devices().FindPendingPairingByHash(ctx, codeHash, nowUnix)
@@ -258,6 +266,7 @@ func (uc *DeviceUseCases) PairDevice(ctx context.Context, input entities.PairDev
 			PlatformVersion: platformVersion,
 			AppVersion:      appVersion,
 			TokenPrefix:     tokenPrefix,
+			EncPublicKey:    encKey,
 		}, tokenHash, nowUnix)
 		if insertErr != nil {
 			return insertErr
@@ -275,6 +284,13 @@ func (uc *DeviceUseCases) PairDevice(ctx context.Context, input entities.PairDev
 		}
 		savedDevice = inserted
 		timeZone = account.TimeZone
+		if encKey != "" {
+			signKey, signErr := ensureSignKey(ctx, tx, uc.secretKey)
+			if signErr != nil {
+				return signErr
+			}
+			signPub = signPublicKey(signKey)
+		}
 		return nil
 	})
 	if err != nil {
@@ -289,6 +305,7 @@ func (uc *DeviceUseCases) PairDevice(ctx context.Context, input entities.PairDev
 		Device:         savedDevice,
 		Token:          token,
 		ServerTimeZone: timeZone,
+		ServerSignKey:  signPub,
 	}, nil
 }
 
@@ -464,6 +481,8 @@ func (uc *DeviceUseCases) CurrentDevice(ctx context.Context, deviceID string) (e
 	var (
 		dev      entities.ConnectedDevice
 		timeZone string
+		signPub  string
+		relay    entities.RelaySummary
 		found    bool
 	)
 	err := uc.txRunner.Read(ctx, func(r ports.ReadTx) error {
@@ -481,12 +500,26 @@ func (uc *DeviceUseCases) CurrentDevice(ctx context.Context, deviceID string) (e
 		}
 		timeZone = account.TimeZone
 		found = true
+		settings, setErr := r.Push().GetSettings(ctx)
+		if setErr != nil {
+			return setErr
+		}
+		if settings.RelayKeyEnc != "" {
+			relay.Configured = true
+			relay.Check = settings.Check
+			relay.Used, relay.ResetsAt = settings.Check.UsageAt(uc.clock().UTC().Unix())
+		}
+		if dev.Encrypted() {
+			if key, keyErr := loadSignKey(settings, uc.secretKey); keyErr == nil {
+				signPub = signPublicKey(key)
+			}
+		}
 		return nil
 	})
 	if err != nil || !found {
 		return entities.DeviceSelfSummary{}, false, err
 	}
-	return entities.DeviceSelfSummary{Device: dev, ServerTimeZone: timeZone}, true, nil
+	return entities.DeviceSelfSummary{Device: dev, ServerTimeZone: timeZone, ServerSignKey: signPub, Relay: relay}, true, nil
 }
 
 // DisconnectSelf revokes the caller's own device token.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/micazi/tickify-os/internal/core/config"
@@ -76,6 +77,9 @@ type pairDeviceInput struct {
 		Platform        string `json:"platform,omitempty"`
 		PlatformVersion string `json:"platform_version,omitempty"`
 		AppVersion      string `json:"app_version,omitempty"`
+		// EncPublicKey is the app's base64url X25519 public key for end-to-end
+		// encrypted push (sealed-v1). Older apps omit it.
+		EncPublicKey string `json:"enc_public_key,omitempty"`
 	}
 }
 
@@ -85,6 +89,21 @@ type deviceServerInfo struct {
 	// Version is the running Tickify OS build (e.g. "1.2.0", or "dev"),
 	// shown in the mobile app's Settings.
 	Version string `json:"version"`
+	// SignPublicKey is the server's base64url Ed25519 key that signs sealed pushes.
+	// Present only for devices paired with end-to-end encryption.
+	SignPublicKey string `json:"sign_public_key,omitempty"`
+	// E2EE names the push encryption scheme in use for this device.
+	E2EE string `json:"e2ee,omitempty" enum:"sealed-v1"`
+	// PushRelay summarizes the server's push relay for the device's own status
+	// screen (device-me only). Never includes the key.
+	PushRelay *devicePushRelayInfo `json:"push_relay,omitempty"`
+}
+
+func e2eeScheme(signKey string) string {
+	if signKey == "" {
+		return ""
+	}
+	return "sealed-v1"
 }
 
 type pairDeviceOutput struct {
@@ -93,6 +112,36 @@ type pairDeviceOutput struct {
 		Token  string           `json:"token"`
 		Server deviceServerInfo `json:"server"`
 	}
+}
+
+type devicePushRelayInfo struct {
+	Configured bool `json:"configured" doc:"A relay key is set on this server"`
+	// Status is the last relay answer: ok, rejected, unreachable, rate_limited,
+	// or empty before the first check.
+	Status    string `json:"status" enum:",ok,rejected,unreachable,rate_limited"`
+	Plan      string `json:"plan,omitempty"`
+	Used      int64  `json:"used_this_month"`
+	Limit     *int64 `json:"monthly_cap" doc:"Monthly push cap; null when unlimited or unknown"`
+	ResetsAt  string `json:"resets_at,omitempty" format:"date-time"`
+	CheckedAt string `json:"checked_at,omitempty" format:"date-time"`
+}
+
+func devicePushRelayFromEntity(r entities.RelaySummary) *devicePushRelayInfo {
+	out := &devicePushRelayInfo{Configured: r.Configured}
+	if !r.Configured {
+		return out
+	}
+	out.Status = string(r.Check.Status)
+	out.Plan = r.Check.Plan
+	out.Used = r.Used
+	out.Limit = r.Check.MonthlyCap
+	if r.ResetsAt > 0 {
+		out.ResetsAt = time.Unix(r.ResetsAt, 0).UTC().Format(time.RFC3339)
+	}
+	if r.Check.At > 0 {
+		out.CheckedAt = time.Unix(r.Check.At, 0).UTC().Format(time.RFC3339)
+	}
+	return out
 }
 
 type deviceAuthInput struct {
@@ -282,6 +331,7 @@ func (s *Server) registerDeviceRoutes(api huma.API) {
 			Platform:        in.Body.Platform,
 			PlatformVersion: in.Body.PlatformVersion,
 			AppVersion:      in.Body.AppVersion,
+			EncPublicKey:    in.Body.EncPublicKey,
 		})
 		if err != nil {
 			return nil, s.mapError("pair-device", err, "could not pair device")
@@ -294,7 +344,7 @@ func (s *Server) registerDeviceRoutes(api huma.API) {
 		out := &pairDeviceOutput{}
 		out.Body.Device = deviceFromEntity(res.Device)
 		out.Body.Token = res.Token
-		out.Body.Server = deviceServerInfo{TimeZone: res.ServerTimeZone, Title: s.config.ServerTitle, Version: config.Version()}
+		out.Body.Server = deviceServerInfo{TimeZone: res.ServerTimeZone, Title: s.config.ServerTitle, Version: config.Version(), SignPublicKey: res.ServerSignKey, E2EE: e2eeScheme(res.ServerSignKey)}
 		return out, nil
 	})
 
@@ -317,7 +367,7 @@ func (s *Server) registerDeviceRoutes(api huma.API) {
 		}
 		out := &deviceMeOutput{}
 		out.Body.Device = deviceFromEntity(summary.Device)
-		out.Body.Server = deviceServerInfo{TimeZone: summary.ServerTimeZone, Title: s.config.ServerTitle, Version: config.Version()}
+		out.Body.Server = deviceServerInfo{TimeZone: summary.ServerTimeZone, Title: s.config.ServerTitle, Version: config.Version(), SignPublicKey: summary.ServerSignKey, E2EE: e2eeScheme(summary.ServerSignKey), PushRelay: devicePushRelayFromEntity(summary.Relay)}
 		return out, nil
 	})
 

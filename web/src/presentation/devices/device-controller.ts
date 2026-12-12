@@ -280,6 +280,19 @@ export function createDeviceController(props: DeviceProps) {
     }
   }
 
+  async function sendTestPush(id: string) {
+    if (devicesBusy()) return;
+    setDevicesBusy(true);
+    try {
+      await props.repository.testPush(id);
+      notify.success(props.t("devices.test_push_sent"));
+    } catch (cause) {
+      notify.error(localizedError(props.language, cause));
+    } finally {
+      setDevicesBusy(false);
+    }
+  }
+
   async function revokeAllDevices() {
     if (devicesBusy()) return;
     setDevicesBusy(true);
@@ -301,6 +314,6 @@ export function createDeviceController(props: DeviceProps) {
     renameTarget, setRenameTarget, renameValue, setRenameValue, renameError,
     setRenameError, formatDate, copyText, pairingServerURL, loopbackServerURL,
     pairingBlocked, pairingURI, refreshDevices, openPairDialog, closePairDialog,
-    submitPasswordForPairing, submitRename, revokeDevice, revokeAllDevices,
+    submitPasswordForPairing, submitRename, revokeDevice, revokeAllDevices, sendTestPush,
   };
 }

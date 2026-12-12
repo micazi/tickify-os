@@ -39,6 +39,7 @@ type fakeStore struct {
 	notifications []entities.Tick
 	devices       map[string]entities.ConnectedDevice // tokenHash -> device
 	pairings      map[string]entities.DevicePairing   // id -> pairing
+	push          entities.PushSettings
 }
 
 func newFakeStore() *fakeStore {
@@ -406,4 +407,24 @@ func (ts *testServer) do(method, target, body string, opts ...requestOption) *ht
 	w := httptest.NewRecorder()
 	ts.Handler().ServeHTTP(w, r)
 	return w
+}
+
+func (tx fakeTx) Push() ports.PushRepository { return fakePush{s: tx.s} }
+
+type fakePush struct {
+	ports.PushRepository
+	s *fakeStore
+}
+
+func (r fakePush) GetSettings(context.Context) (entities.PushSettings, error) {
+	r.s.mu.Lock()
+	defer r.s.mu.Unlock()
+	return r.s.push, nil
+}
+
+func (r fakePush) SetSignKey(_ context.Context, encrypted string) error {
+	r.s.mu.Lock()
+	defer r.s.mu.Unlock()
+	r.s.push.SignKeyEnc = encrypted
+	return nil
 }

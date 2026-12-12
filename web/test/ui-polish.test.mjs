@@ -61,10 +61,10 @@ test("an ongoing job at 100 percent reads as finishing", () => {
   assert.equal(progressStatus({ progress: { status: "failed", percentage: 100 } }), "failed");
 });
 
-test("admin settings use Account, Devices, Preferences, Branding, Topics, and About tabs", async () => {
+test("admin settings use Account, Devices, Push, Preferences, Branding, Topics, and About tabs", async () => {
   const { readFileSync } = await import("node:fs");
   const admin = readFileSync(new URL("../src/presentation/admin/AdminPanel.tsx", import.meta.url), "utf8");
-  assert.match(admin, /\["account", "devices", "preferences", "branding", "topics", "about"\] as const/);
+  assert.match(admin, /\["account", "devices", "push", "preferences", "branding", "topics", "about"\] as const/);
   assert.doesNotMatch(admin, /panes\.server|admin\.server_title/);
   const shell = readFileSync(new URL("../src/presentation/shell/App.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(shell, /tickify-brand-meta/);

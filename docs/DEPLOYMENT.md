@@ -33,7 +33,7 @@ test -e .env || cp .env.example .env
 For a local source run, keep `HOST=127.0.0.1` and `DATA_DIR=./.local/data` from `.env.example`. Set `ADMIN_USER`, choose a strong `ADMIN_PASSWORD`, and generate a stable `SECRET_KEY` with `openssl rand -hex 32`. Optionally set `SERVER_TITLE` to present a friendly server name to paired mobile apps instead of the raw host/URL. Then run:
 
 ~~~sh
-./scripts/run-local.sh --no-vite
+./scripts/run.sh --no-vite
 ~~~
 
 The runner reads `.env` without evaluating it as shell code. Existing environment variables take precedence. It builds and starts the server, which stays in the foreground and shuts down on Ctrl+C. Open [the dashboard](http://127.0.0.1:8080) and sign in.

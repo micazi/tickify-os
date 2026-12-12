@@ -12,6 +12,7 @@ import (
 
 	"github.com/micazi/tickify-os/internal/core/config"
 	"github.com/micazi/tickify-os/internal/core/logging"
+	"github.com/micazi/tickify-os/internal/data/pushrelay"
 	"github.com/micazi/tickify-os/internal/data/realtime"
 	"github.com/micazi/tickify-os/internal/data/sqlite"
 	"github.com/micazi/tickify-os/internal/domain/usecases"
@@ -30,7 +31,9 @@ type Config struct {
 	ServerTitle                string
 	IsReverseProxied           bool
 	DisableAdminLoginRateLimit bool
-	Logger                     *logging.Logger
+	// PushRelayURL overrides the default push relay; empty keeps the default.
+	PushRelayURL string
+	Logger       *logging.Logger
 }
 
 // App owns the SQLite store, watchdog, and HTTP server.
@@ -43,6 +46,8 @@ type App struct {
 	srv            *server.Server
 	watchdogCancel context.CancelFunc
 	watchdogDone   chan struct{}
+	pushCancel     context.CancelFunc
+	pushDone       chan struct{}
 	shutdownOnce   sync.Once
 	closeOnce      sync.Once
 	closeErr       error
@@ -91,12 +96,17 @@ func newWithAssets(cfg Config, distFS fs.FS) (*App, error) {
 	uc := usecases.New(
 		store,
 		usecases.WithEventPublisher(hub),
+		usecases.WithPushGateway(pushrelay.New(config.Version())),
+		usecases.WithRelayURL(cfg.PushRelayURL),
 		usecases.WithHistoryPublisher(hub),
 		usecases.WithDecisionWaiter(hub.DecisionWaiter()),
 		usecases.WithShutdownChannel(hub.Done()),
 		usecases.WithSecretKey(cfg.SecretKey),
 		usecases.WithAdminLoginRateLimit(!cfg.DisableAdminLoginRateLimit),
 	)
+	uc.Push.OnError(func(op string, err error) {
+		logger.Warn(logging.CategoryLifecycle, "push relay delivery problem", slog.String("op", op), slog.Any("error", err))
+	})
 	if err := uc.Admin.Bootstrap(context.Background(), cfg.AdminUser, cfg.AdminPassword); err != nil {
 		_ = store.Close()
 		return nil, fmt.Errorf("bootstrap administrator: %w", err)
@@ -132,6 +142,14 @@ func newWithAssets(cfg Config, distFS fs.FS) (*App, error) {
 	app.watchdogCancel = wdCancel
 	go app.runWatchdog(wdCtx)
 
+	pushCtx, pushCancel := context.WithCancel(context.Background())
+	app.pushCancel = pushCancel
+	app.pushDone = make(chan struct{})
+	go func() {
+		defer close(app.pushDone)
+		uc.Push.Run(pushCtx)
+	}()
+
 	logger.Info(logging.CategoryLifecycle, "tickify application initialized",
 		slog.String("username", cfg.AdminUser),
 		slog.Bool("embedded_dashboard", !cfg.DisableEmbeddedDashboard),
@@ -159,6 +177,10 @@ func (a *App) BeginShutdown() {
 		if a.watchdogCancel != nil {
 			a.watchdogCancel()
 			<-a.watchdogDone
+		}
+		if a.pushCancel != nil {
+			a.pushCancel()
+			<-a.pushDone
 		}
 		if a.srv != nil {
 			a.srv.BeginShutdown()

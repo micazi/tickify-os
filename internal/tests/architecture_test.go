@@ -57,6 +57,7 @@ func TestCorePackageBoundaries(t *testing.T) {
 				module + "/internal/domain/entities",
 				module + "/internal/domain/ports",
 				"golang.org/x/crypto/argon2",
+				"golang.org/x/crypto/chacha20poly1305",
 				"golang.org/x/image/webp",
 			},
 			noStd: []string{"database", "net/http"},
@@ -70,6 +71,11 @@ func TestCorePackageBoundaries(t *testing.T) {
 				"modernc.org/sqlite",
 			},
 			noStd: []string{"net/http"},
+		},
+		{
+			dir:     "internal/data/pushrelay",
+			allowed: []string{module + "/internal/domain/entities", module + "/internal/domain/ports"},
+			noStd:   []string{"database"},
 		},
 		{
 			dir:     "internal/data/realtime",
@@ -97,6 +103,7 @@ func TestCorePackageBoundaries(t *testing.T) {
 				module + "/internal/core/logging",
 				module + "/internal/data/sqlite",
 				module + "/internal/data/realtime",
+				module + "/internal/data/pushrelay",
 				module + "/internal/domain/usecases",
 				module + "/internal/server",
 				module + "/internal/server/web",

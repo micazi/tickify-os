@@ -27,6 +27,8 @@ type Config struct {
 	RateLimitAdminLogin     bool
 	LogLevel                string
 	LogFormat               string
+	// PushRelayURL is the opt-in push relay base URL. Empty means the default.
+	PushRelayURL string
 }
 
 // Load reads and validates runtime configuration from environment variables.
@@ -78,7 +80,32 @@ func Load() (Config, error) {
 		return cfg, err
 	}
 	cfg.LogFormat, err = readLogFormat("LOG_FORMAT")
+	if err != nil {
+		return cfg, err
+	}
+	cfg.PushRelayURL, err = ParsePushRelayURL(strings.TrimSpace(os.Getenv("PUSH_RELAY_URL")))
 	return cfg, err
+}
+
+// ParsePushRelayURL validates PUSH_RELAY_URL: an https origin, or http only for
+// loopback (local relay testing). Empty keeps the default relay.
+func ParsePushRelayURL(value string) (string, error) {
+	if value == "" {
+		return "", nil
+	}
+	u, err := url.Parse(value)
+	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
+		return "", errors.New("PUSH_RELAY_URL must be an origin such as https://relay.example.com")
+	}
+	host := u.Hostname()
+	loopback := host == "localhost"
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		loopback = true
+	}
+	if u.Scheme != "https" && !(u.Scheme == "http" && loopback) {
+		return "", errors.New("PUSH_RELAY_URL must use https (http is allowed only for localhost)")
+	}
+	return u.Scheme + "://" + u.Host, nil
 }
 
 func readServerTitle(name string) (string, error) {

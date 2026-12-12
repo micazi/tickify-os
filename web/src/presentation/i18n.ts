@@ -90,6 +90,13 @@ const errorKeys: Record<string, string> = {
   "device name must be 1 to 100 characters": "error.device_name",
   "Device not found": "error.device_missing",
   "Pairing not found": "error.pairing_missing",
+  "Push relay is not set up": "error.push_not_set_up",
+  "The push relay rejected the key": "error.push_rejected",
+  "The push relay is unreachable": "error.push_unreachable",
+  "The push relay rate limit was reached": "error.push_rate_limited",
+  "relay key must start with tkr_": "error.relay_key",
+  "conflicting update or terminal Tick: this device paired without end-to-end encryption; update the app and pair again": "error.push_no_key",
+  "conflicting update or terminal Tick: this device has not registered for push yet; open the app on it": "error.push_no_token",
 };
 
 export function localizedError(language: Language, cause: unknown): string {

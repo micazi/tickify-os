@@ -20,6 +20,7 @@ type memDeviceStore struct {
 	pairings    map[string]entities.DevicePairing
 	devices     map[string]entities.ConnectedDevice
 	tokenHashes map[string]string // tokenHash -> deviceID
+	push        entities.PushSettings
 }
 
 func newMemDeviceStore(adminPassword string) *memDeviceStore {
@@ -76,6 +77,47 @@ func (memDeviceTx) Appearance() ports.AppearanceRepository      { return nil }
 func (memDeviceTx) HistoryWriter() ports.HistoryWriter          { return nil }
 func (t memDeviceTx) Admin() ports.AdminRepository              { return memAdminRepo{s: t.s} }
 func (t memDeviceTx) Devices() ports.DeviceRepository           { return memDeviceRepo{t.s} }
+func (t memDeviceTx) Push() ports.PushRepository                { return memPushRepo{s: t.s} }
+
+type memPushRepo struct {
+	ports.PushRepository
+	s *memDeviceStore
+}
+
+func (r memPushRepo) GetSettings(context.Context) (entities.PushSettings, error) {
+	return r.s.push, nil
+}
+func (r memPushRepo) SetSignKey(_ context.Context, encrypted string) error {
+	r.s.push.SignKeyEnc = encrypted
+	return nil
+}
+
+func (r memDeviceRepo) SetDevicePushToken(_ context.Context, id string, env entities.PushEnv, token string, _ int64) (bool, error) {
+	d, ok := r.s.devices[id]
+	if !ok {
+		return false, nil
+	}
+	d.PushEnv, d.PushToken, d.PushStatus = env, token, entities.DevicePushStatusNone
+	r.s.devices[id] = d
+	return true, nil
+}
+
+func (r memDeviceRepo) ClearDevicePushToken(_ context.Context, id string, _ int64) (bool, error) {
+	d, ok := r.s.devices[id]
+	if !ok {
+		return false, nil
+	}
+	d.PushEnv, d.PushToken, d.PushStatus = "", "", entities.DevicePushStatusNone
+	r.s.devices[id] = d
+	return true, nil
+}
+
+func (r memDeviceRepo) SetDevicePushStatus(_ context.Context, id string, status entities.DevicePushStatus) error {
+	d := r.s.devices[id]
+	d.PushStatus = status
+	r.s.devices[id] = d
+	return nil
+}
 
 type memAdminRepo struct {
 	ports.AdminRepository

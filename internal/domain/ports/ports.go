@@ -48,6 +48,7 @@ type ReadTx interface {
 	Admin() AdminRepository
 	Appearance() AppearanceRepository
 	Devices() DeviceRepository
+	Push() PushRepository
 }
 
 // WriteTx exposes read/write repository ports inside a write transaction.
@@ -163,4 +164,36 @@ type DeviceRepository interface {
 	DeleteDevice(ctx context.Context, id string) (bool, error)
 	DeleteAllDevicesAndPairings(ctx context.Context) error
 	DeletePendingPairings(ctx context.Context) error
+	SetDevicePushToken(ctx context.Context, id string, env entities.PushEnv, token string, nowUnix int64) (bool, error)
+	ClearDevicePushToken(ctx context.Context, id string, nowUnix int64) (bool, error)
+	SetDevicePushStatus(ctx context.Context, id string, status entities.DevicePushStatus) error
+}
+
+// PushRepository persists relay settings, the server signing key, and the push outbox.
+type PushRepository interface {
+	GetSettings(ctx context.Context) (entities.PushSettings, error)
+	SetInstanceID(ctx context.Context, instanceID string) error
+	SetSignKey(ctx context.Context, encrypted string) error
+	SetRelayKey(ctx context.Context, encrypted, prefix string) error
+	ClearRelayKey(ctx context.Context) error
+	SaveCheck(ctx context.Context, check entities.RelayCheck) error
+	Enqueue(ctx context.Context, item entities.PushOutboxItem) (bool, error)
+	Due(ctx context.Context, nowUnix int64, limit int) ([]entities.PushOutboxItem, error)
+	Delete(ctx context.Context, ids []int64) error
+	Reschedule(ctx context.Context, id int64, nextAttemptAt int64, attempts int) error
+	DeleteOlderThan(ctx context.Context, createdBeforeUnix int64) error
+	DeleteAll(ctx context.Context) error
+}
+
+// RelayConfig addresses the push relay for one call.
+type RelayConfig struct {
+	URL        string
+	Key        string
+	InstanceID string
+}
+
+// PushGateway calls the opt-in push relay. It is the only outbound network port.
+type PushGateway interface {
+	Ping(ctx context.Context, cfg RelayConfig) (entities.RelayPingResult, error)
+	Push(ctx context.Context, cfg RelayConfig, req entities.RelayPushRequest) (entities.RelayPushResult, error)
 }

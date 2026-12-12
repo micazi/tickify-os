@@ -57,7 +57,7 @@ func TestLoadEmbeddedMigrationsAndValidation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("defaultMigrations: %v", err)
 	}
-	if len(migrations) != 5 || migrations[0].Version != 1 || migrations[0].Name != "initial" || migrations[1].Version != 2 || migrations[1].Name != "topics" || migrations[2].Version != 3 || migrations[2].Name != "history_visibility" || migrations[3].Version != 4 || migrations[3].Name != "connected_devices" || migrations[4].Version != 5 || migrations[4].Name != "device_platform_version" {
+	if len(migrations) != 7 || migrations[0].Version != 1 || migrations[0].Name != "initial" || migrations[1].Version != 2 || migrations[1].Name != "topics" || migrations[2].Version != 3 || migrations[2].Name != "history_visibility" || migrations[3].Version != 4 || migrations[3].Name != "connected_devices" || migrations[4].Version != 5 || migrations[4].Name != "device_platform_version" || migrations[5].Version != 6 || migrations[5].Name != "device_push" || migrations[6].Version != 7 || migrations[6].Name != "relay_usage_reset" {
 		t.Fatalf("unexpected default migrations: %+v", migrations)
 	}
 
@@ -145,8 +145,8 @@ func TestMigrateFreshInitAndIdempotentReopen(t *testing.T) {
 		t.Fatalf("OpenWithLogger: %v", err)
 	}
 	var version, fk int
-	if err := store.DB().QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 5 {
-		t.Fatalf("user_version = %d, err = %v, want 5", version, err)
+	if err := store.DB().QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 7 {
+		t.Fatalf("user_version = %d, err = %v, want 7", version, err)
 	}
 	if err := store.DB().QueryRow(`PRAGMA foreign_keys`).Scan(&fk); err != nil || fk != 1 {
 		t.Fatalf("foreign_keys = %d, err = %v, want 1", fk, err)
@@ -504,8 +504,8 @@ func TestMigrateV1ToV2TopicsUpgrade(t *testing.T) {
 	defer store.Close()
 
 	var version int
-	if err := store.DB().QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 5 {
-		t.Fatalf("user_version = %d, err = %v, want 5", version, err)
+	if err := store.DB().QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 7 {
+		t.Fatalf("user_version = %d, err = %v, want 7", version, err)
 	}
 	var count int
 	if err := store.DB().QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='feed_labels'`).Scan(&count); err != nil || count != 0 {
@@ -625,8 +625,8 @@ func TestUpgradeV3ToV4ConnectedDevices(t *testing.T) {
 	defer store.Close()
 
 	var version int
-	if err := store.DB().QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 5 {
-		t.Fatalf("user_version = %d, err = %v, want 5", version, err)
+	if err := store.DB().QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 7 {
+		t.Fatalf("user_version = %d, err = %v, want 7", version, err)
 	}
 	var username string
 	if err := store.DB().QueryRow(`SELECT username FROM admin_account WHERE id = 1`).Scan(&username); err != nil || username != "admin" {
@@ -668,8 +668,8 @@ func TestUpgradeV4ToV5DevicePlatformVersion(t *testing.T) {
 	defer store.Close()
 
 	var version int
-	if err := store.DB().QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 5 {
-		t.Fatalf("user_version = %d, err = %v, want 5", version, err)
+	if err := store.DB().QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 7 {
+		t.Fatalf("user_version = %d, err = %v, want 7", version, err)
 	}
 
 	var legacyPlatformVersion string
@@ -682,5 +682,54 @@ func TestUpgradeV4ToV5DevicePlatformVersion(t *testing.T) {
 		VALUES ('dev-new', 'Pixel 9', 'android', '15', '1.2.3', 'hash-new', 'tkd_new', 2000, 2000)
 	`); err != nil {
 		t.Fatalf("insert v5 device: %v", err)
+	}
+}
+
+func TestUpgradeV5ToV6DevicePush(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "tickify.db")
+	migrations, err := defaultMigrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	db := openTestSQLiteDB(t, path, true)
+	if err := migrate(ctx, db, migrations[:5], nil, true); err != nil {
+		t.Fatalf("seed v5: %v", err)
+	}
+	if _, err := db.Exec(`
+		INSERT INTO connected_devices (id, name, platform, platform_version, app_version, token_hash, token_prefix, created_at, last_seen_at)
+		VALUES ('dev-legacy', 'Old Phone', 'android', '14', '1.0.0', 'hash-legacy', 'tkd_legacy', 1000, 1000)
+	`); err != nil {
+		t.Fatalf("seed legacy device: %v", err)
+	}
+	_ = db.Close()
+
+	store, err := Open(dir)
+	if err != nil {
+		t.Fatalf("upgrade v5 -> v6: %v", err)
+	}
+	defer store.Close()
+
+	var encKey, token, env string
+	if err := store.DB().QueryRow(`SELECT enc_public_key, push_token, push_env FROM connected_devices WHERE id = 'dev-legacy'`).Scan(&encKey, &token, &env); err != nil || encKey != "" || token != "" || env != "" {
+		t.Fatalf("legacy push columns = %q %q %q, err = %v", encKey, token, env, err)
+	}
+	var settings int
+	if err := store.DB().QueryRow(`SELECT COUNT(*) FROM push_settings WHERE id = 1 AND relay_key_enc = ''`).Scan(&settings); err != nil || settings != 1 {
+		t.Fatalf("push_settings rows = %d, err = %v", settings, err)
+	}
+	if _, err := store.DB().Exec(`UPDATE connected_devices SET push_env = 'bogus' WHERE id = 'dev-legacy'`); err == nil {
+		t.Fatal("expected push_env CHECK constraint to reject an unknown env")
+	}
+	if _, err := store.DB().Exec(`INSERT INTO push_outbox (tick_id, event, device_id, payload, created_at, next_attempt_at) VALUES ('t1', 'test', 'dev-legacy', '{}', 1, 1)`); err != nil {
+		t.Fatalf("insert outbox: %v", err)
+	}
+	if _, err := store.DB().Exec(`DELETE FROM connected_devices WHERE id = 'dev-legacy'`); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := store.DB().QueryRow(`SELECT COUNT(*) FROM push_outbox`).Scan(&left); err != nil || left != 0 {
+		t.Fatalf("outbox rows after device delete = %d, err = %v (want cascade)", left, err)
 	}
 }

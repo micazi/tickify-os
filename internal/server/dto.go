@@ -220,6 +220,10 @@ type deviceResponse struct {
 	TokenPrefix     string `json:"token_prefix"`
 	CreatedAt       string `json:"created_at"`
 	LastSeenAt      string `json:"last_seen_at"`
+	// Encrypted is true when the device paired with an end-to-end encryption key.
+	Encrypted bool `json:"encrypted"`
+	// Push is the device's relay push readiness.
+	Push string `json:"push" enum:"no_key,no_token,unsupported,ready"`
 }
 
 func deviceFromEntity(d entities.ConnectedDevice) deviceResponse {
@@ -232,6 +236,8 @@ func deviceFromEntity(d entities.ConnectedDevice) deviceResponse {
 		TokenPrefix:     d.TokenPrefix,
 		CreatedAt:       d.CreatedAt,
 		LastSeenAt:      d.LastSeenAt,
+		Encrypted:       d.Encrypted(),
+		Push:            string(d.PushState()),
 	}
 }
 

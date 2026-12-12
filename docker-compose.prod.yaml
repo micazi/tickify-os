@@ -15,6 +15,7 @@ services:
       SERVER_TITLE: "${SERVER_TITLE:-}"
       IS_REVERSE_PROXIED: "${IS_REVERSE_PROXIED:-false}"
       RATE_LIMIT_ADMIN_LOGIN: "${RATE_LIMIT_ADMIN_LOGIN:-true}"
+      PUSH_RELAY_URL: "${PUSH_RELAY_URL:-}"
       LOG_LEVEL: "${LOG_LEVEL:-info}"
       LOG_FORMAT: "${LOG_FORMAT:-json}"
     ports:

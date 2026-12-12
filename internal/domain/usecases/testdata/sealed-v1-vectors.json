@@ -1,0 +1,46 @@
+{
+  "spec": "sealed-v1",
+  "encoding": "base64url without padding",
+  "device_private_key": "-Q-kTEvf0KaIwJkilK752E9WN4TeIsL7pRZVaM52IBQ",
+  "device_public_key": "yUO7TCq5CmlUZThSNCNLTCB1HehdsjObxw7h2WpFlyI",
+  "server_sign_private_key_seed": "t1_b_XRdEcHm6z5p0KMb7lrxZV-t2IrWXA3Tq8jYG8E",
+  "server_sign_public_key": "FQ7eGoNkJv4qozSRV2Q8jQK9j2jRBRDMHVa6trU3MS0",
+  "cases": [
+    {
+      "name": "decision",
+      "device_id": "dev_01JTESTDEVICE",
+      "ephemeral_private_key": "JiSBLRiLXc5P0cCUVDO07P-rj8oLiHAYtTYx_s3NV78",
+      "ephemeral_public_key": "ZDfGfbtLk3N3X2fn-_cwNj5LNsH3V6fkvtf-thCDeTw",
+      "nonce": "Xr5mWonZgqL4SkPR",
+      "derived_key": "C-Jc1en53iZxNFt4LkPiX18u2rltTkuU8fJpkqmKRH8",
+      "aad_utf8": "tickify-sealed-v1:dev_01JTESTDEVICE",
+      "plaintext_utf8": "{\"v\":1,\"issued_at\":1765190400,\"event\":\"decision.awaiting\",\"tick\":{\"id\":\"01JTESTDECISION\",\"kind\":\"decision\",\"ticker\":{\"name\":\"deploy.sh\"},\"title\":\"Deploy to production?\",\"message\":\"Build 412 passed all checks.\",\"urgent\":true,\"options\":[{\"id\":\"yes\",\"label\":\"Deploy\"},{\"id\":\"no\",\"label\":\"Cancel\"}],\"deadline_at\":1765194000}}",
+      "sealed": "AWQ3xn27S5Nzd19n5_v3MDY-SzbB91en5L7X_rYQg3k8Xr5mWonZgqL4SkPRMLA3SvmSeXAV1UFm4vdLdxR1r0lr74VWpFYejBjjkwW2184aVrGUTHndeel1WzfELWm7jvQi4_AQ7Rg51lmDfNlF8FwnWTXwjGMdCAlmzYP7AqWS3Cf5yC5rd8QZFZn48SUGHElXgcmalk0WkNyiTvIktZGzaGB_WbrtYHMAwd2H7YXxH7dUOscIZw_DwPR2orX1IHKrZxWkZqvbHLwUVwGqdBVPfXILmpQ1QRu0SM304XMqqVdf9q3ug1anZbqY0RdoPYCwIjrcdqoJuGORs2hkdPYkP9hovDCM4V4LcgEY3a90VVqxrlX7VFIwMKmyt9iJckcP_E-3O2-ERnqC2jif1jK8RO5F66btuP3JgtruyQFA5by_bHm0Jj5RELJ48pqCwric7fCanZ5KpvFak5e31-RQENAxPacjsd-5C4YP8BFefa_cEitjFnyfL0nazQdjAz0UBGl0O0Os8nWfOZqY5P7RDiwVvb7Xd7WlG146OR0SFxNE5bSAZHx1DvhNtVkY_sazb7RUfA89Hc-UAg4",
+      "sealed_length": 595
+    },
+    {
+      "name": "test",
+      "device_id": "dev_01JTESTDEVICE",
+      "ephemeral_private_key": "XTr2Ni5yO_9Mpbgr6QFLwQ3IRoSsGZTg9WfMEUPXtw8",
+      "ephemeral_public_key": "gjHh-D675sj98g3t-_-CkhXDuyJr9he_d7tV8IM8tFM",
+      "nonce": "wjCKj1Xjlc7pBBR6",
+      "derived_key": "6zGm9VvReYZx83N1phIKqsvXnmnwCYHqMdlCsfQ9XI0",
+      "aad_utf8": "tickify-sealed-v1:dev_01JTESTDEVICE",
+      "plaintext_utf8": "{\"v\":1,\"issued_at\":1765190400,\"event\":\"test\",\"tick\":{\"id\":\"test\",\"kind\":\"notification\",\"ticker\":{\"name\":\"Tickify\"},\"title\":\"Test push\",\"message\":\"End-to-end encryption is working.\",\"urgent\":false}}",
+      "sealed": "AYIx4fg-u-bI_fIN7fv_gpIVw7sia_YXv3e7VfCDPLRTwjCKj1Xjlc7pBBR6aEgA-aB8MWSiXPogerx7ibELvgPBQ7bDjZsTxZ6j2tX5xoWMo5k7G-nt8ushZxjpszbpVEjcrxODGhUzYKK8zqNwtGcou9bQo0YaIDsh8-hf44dtLnt-XwbxNChzr52M_ZLbBbgWxykY0n5FmtdRhKxVGQduX0M8T8YqM7IxPXmzqtf0ycNiRlJoxAiQVKLpOWMyEsEVwelrmWquIb1NP6yqbzAc_fmU-eivQrTC_K4HGTgsx_bpQ33oKykhJEFxuv455GCmPPNQlI932Fdw93giYOLqs4xb5YzDbHFBGt9b6JCTI8srh3AP1UZ7X03S-18GA0FdbRZ4Kllzj13Pm4h7y0TCLqsyjy6nDg4BsrOtK2XQCw",
+      "sealed_length": 430
+    },
+    {
+      "name": "tampered_ciphertext_must_fail",
+      "device_id": "dev_01JTESTDEVICE",
+      "sealed": "AWQ3xn27S5Nzd19n5_v3MDY-SzbB91en5L7X_rYQg3k8Xr5mWonZgqL4SkPRMLA3SvmTeXAV1UFm4vdLdxR1r0lr74VWpFYejBjjkwW2184aVrGUTHndeel1WzfELWm7jvQi4_AQ7Rg51lmDfNlF8FwnWTXwjGMdCAlmzYP7AqWS3Cf5yC5rd8QZFZn48SUGHElXgcmalk0WkNyiTvIktZGzaGB_WbrtYHMAwd2H7YXxH7dUOscIZw_DwPR2orX1IHKrZxWkZqvbHLwUVwGqdBVPfXILmpQ1QRu0SM304XMqqVdf9q3ug1anZbqY0RdoPYCwIjrcdqoJuGORs2hkdPYkP9hovDCM4V4LcgEY3a90VVqxrlX7VFIwMKmyt9iJckcP_E-3O2-ERnqC2jif1jK8RO5F66btuP3JgtruyQFA5by_bHm0Jj5RELJ48pqCwric7fCanZ5KpvFak5e31-RQENAxPacjsd-5C4YP8BFefa_cEitjFnyfL0nazQdjAz0UBGl0O0Os8nWfOZqY5P7RDiwVvb7Xd7WlG146OR0SFxNE5bSAZHx1DvhNtVkY_sazb7RUfA89Hc-UAg4",
+      "expect": "reject"
+    },
+    {
+      "name": "wrong_device_id_must_fail",
+      "device_id": "dev_OTHER",
+      "sealed": "AWQ3xn27S5Nzd19n5_v3MDY-SzbB91en5L7X_rYQg3k8Xr5mWonZgqL4SkPRMLA3SvmSeXAV1UFm4vdLdxR1r0lr74VWpFYejBjjkwW2184aVrGUTHndeel1WzfELWm7jvQi4_AQ7Rg51lmDfNlF8FwnWTXwjGMdCAlmzYP7AqWS3Cf5yC5rd8QZFZn48SUGHElXgcmalk0WkNyiTvIktZGzaGB_WbrtYHMAwd2H7YXxH7dUOscIZw_DwPR2orX1IHKrZxWkZqvbHLwUVwGqdBVPfXILmpQ1QRu0SM304XMqqVdf9q3ug1anZbqY0RdoPYCwIjrcdqoJuGORs2hkdPYkP9hovDCM4V4LcgEY3a90VVqxrlX7VFIwMKmyt9iJckcP_E-3O2-ERnqC2jif1jK8RO5F66btuP3JgtruyQFA5by_bHm0Jj5RELJ48pqCwric7fCanZ5KpvFak5e31-RQENAxPacjsd-5C4YP8BFefa_cEitjFnyfL0nazQdjAz0UBGl0O0Os8nWfOZqY5P7RDiwVvb7Xd7WlG146OR0SFxNE5bSAZHx1DvhNtVkY_sazb7RUfA89Hc-UAg4",
+      "expect": "reject"
+    }
+  ]
+}

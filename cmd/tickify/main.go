@@ -90,6 +90,7 @@ func main() {
 		ServerTitle:                cfg.ServerTitle,
 		IsReverseProxied:           cfg.IsReverseProxied,
 		DisableAdminLoginRateLimit: !cfg.RateLimitAdminLogin,
+		PushRelayURL:               cfg.PushRelayURL,
 		Logger:                     logger,
 	})
 	if err != nil {

@@ -86,6 +86,7 @@ func (s testTxScope) Feed() ports.FeedRepository             { return visibleHis
 func (s testTxScope) Admin() ports.AdminRepository           { return nil }
 func (s testTxScope) Appearance() ports.AppearanceRepository { return nil }
 func (s testTxScope) Devices() ports.DeviceRepository        { return nil }
+func (s testTxScope) Push() ports.PushRepository             { return nil }
 
 type tickerRepoAdapter struct{ *fakeTxRunner }
 

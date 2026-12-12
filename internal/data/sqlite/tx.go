@@ -102,6 +102,7 @@ func (s txScope) Feed() ports.FeedRepository                  { return feedRepo{
 func (s txScope) Admin() ports.AdminRepository                { return adminRepo{q: s.q} }
 func (s txScope) Appearance() ports.AppearanceRepository      { return appearanceRepo{q: s.q} }
 func (s txScope) Devices() ports.DeviceRepository             { return deviceRepo{q: s.q} }
+func (s txScope) Push() ports.PushRepository                  { return pushRepo{q: s.q} }
 
 func (s txScope) HistoryWriter() ports.HistoryWriter { return feedRepo{q: s.q} }
 
