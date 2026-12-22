@@ -69,7 +69,9 @@ func (s *Store) writeOnce(ctx context.Context, fn func(queryer) error) (err erro
 	if err := fn(conn); err != nil {
 		return err, sqliteBusy(err)
 	}
-	if _, err := conn.ExecContext(ctx, "COMMIT"); err != nil {
+	// A caller that goes away now must not turn a saved change into an error,
+	// or it would never be published.
+	if _, err := conn.ExecContext(context.WithoutCancel(ctx), "COMMIT"); err != nil {
 		return err, false
 	}
 	committed = true

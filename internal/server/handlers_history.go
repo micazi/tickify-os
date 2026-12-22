@@ -58,7 +58,6 @@ type historyDeleteOutput struct {
 }
 
 func (s *Server) registerHistoryRoutes(api huma.API) {
-	feed := s.config.UseCases.Feed
 	huma.Register(api, huma.Operation{
 		OperationID:  "preview-history-deletion",
 		Method:       http.MethodPost,
@@ -66,6 +65,7 @@ func (s *Server) registerHistoryRoutes(api huma.API) {
 		Summary:      "Preview the History ticks selected for deletion",
 		MaxBodyBytes: maxHistoryBodyBytes,
 	}, func(ctx context.Context, in *historyPreviewInput) (*historyPreviewOutput, error) {
+		feed := useCases(ctx).Feed
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -86,6 +86,7 @@ func (s *Server) registerHistoryRoutes(api huma.API) {
 		Summary:      "Delete a confirmed selection from dashboard History",
 		MaxBodyBytes: maxHistoryBodyBytes,
 	}, func(ctx context.Context, in *historyDeleteInput) (*historyDeleteOutput, error) {
+		feed := useCases(ctx).Feed
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}

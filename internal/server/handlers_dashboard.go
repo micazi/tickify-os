@@ -132,7 +132,6 @@ type ackProgressInput struct {
 }
 
 func (s *Server) registerDashboardRoutes(api huma.API) {
-	uc := s.config.UseCases
 	s.registerHistoryRoutes(api)
 
 	huma.Register(api, huma.Operation{
@@ -142,6 +141,7 @@ func (s *Server) registerDashboardRoutes(api huma.API) {
 		Summary:       "Register a sending app and create its Ticker Key",
 		DefaultStatus: http.StatusCreated,
 	}, func(ctx context.Context, in *createTickerInput) (*createTickerOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -182,6 +182,7 @@ func (s *Server) registerDashboardRoutes(api huma.API) {
 		Path:        "/api/v1/tickers",
 		Summary:     "List registered apps",
 	}, func(ctx context.Context, in *clientAuthInput) (*tickerListOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireClientAuth(ctx, in.Session, in.Authorization); err != nil {
 			return nil, err
 		}
@@ -204,6 +205,7 @@ func (s *Server) registerDashboardRoutes(api huma.API) {
 		Summary:       "Revoke a Ticker Key",
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *revokeTickerInput) (*struct{}, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -224,6 +226,7 @@ func (s *Server) registerDashboardRoutes(api huma.API) {
 		Path:        "/api/v1/tickers/{id}/topics",
 		Summary:     "Update a Ticker's topic allowlist",
 	}, func(ctx context.Context, in *updateTickerTopicsInput) (*tickerOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -251,6 +254,7 @@ func (s *Server) registerDashboardRoutes(api huma.API) {
 		Path:        "/api/v1/topics",
 		Summary:     "List managed Topics",
 	}, func(ctx context.Context, in *clientAuthInput) (*topicListOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireClientAuth(ctx, in.Session, in.Authorization); err != nil {
 			return nil, err
 		}
@@ -273,6 +277,7 @@ func (s *Server) registerDashboardRoutes(api huma.API) {
 		Summary:       "Create a managed Topic",
 		DefaultStatus: http.StatusCreated,
 	}, func(ctx context.Context, in *createTopicInput) (*topicOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -291,6 +296,7 @@ func (s *Server) registerDashboardRoutes(api huma.API) {
 		Summary:       "Delete a managed Topic",
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *deleteTopicInput) (*struct{}, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -311,6 +317,7 @@ func (s *Server) registerDashboardRoutes(api huma.API) {
 		Path:        "/api/v1/feed",
 		Summary:     "Read a filtered root-Tick feed and live watermark",
 	}, func(ctx context.Context, in *feedInput) (*feedOutput, error) {
+		uc := useCases(ctx)
 		principal, err := s.requireClientAuth(ctx, in.Session, in.Authorization)
 		if err != nil {
 			return nil, err
@@ -335,6 +342,7 @@ func (s *Server) registerDashboardRoutes(api huma.API) {
 		Path:        "/api/v1/decisions/{id}/respond",
 		Summary:     "Choose a Decision option",
 	}, func(ctx context.Context, in *respondDecisionInput) (*tickOutput, error) {
+		uc := useCases(ctx)
 		principal, err := s.requireClientAuth(ctx, in.Session, in.Authorization)
 		if err != nil {
 			return nil, err
@@ -352,6 +360,7 @@ func (s *Server) registerDashboardRoutes(api huma.API) {
 		Path:        "/api/v1/progress/{id}/ack",
 		Summary:     "Acknowledge a failed root Progress Tick",
 	}, func(ctx context.Context, in *ackProgressInput) (*tickOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireClientAuth(ctx, in.Session, in.Authorization); err != nil {
 			return nil, err
 		}

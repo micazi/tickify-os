@@ -156,14 +156,13 @@ type deviceMeOutput struct {
 }
 
 func (s *Server) registerDeviceRoutes(api huma.API) {
-	uc := s.config.UseCases
-
 	huma.Register(api, huma.Operation{
 		OperationID: "admin-devices",
 		Method:      http.MethodGet,
 		Path:        "/api/v1/admin/devices",
 		Summary:     "List connected mobile devices",
 	}, func(ctx context.Context, in *adminInput) (*deviceListOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -187,6 +186,7 @@ func (s *Server) registerDeviceRoutes(api huma.API) {
 		DefaultStatus: http.StatusCreated,
 		MaxBodyBytes:  maxDeviceBodyBytes,
 	}, func(ctx context.Context, in *createPairingInput) (*createPairingOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -205,7 +205,7 @@ func (s *Server) registerDeviceRoutes(api huma.API) {
 		out.Body.ExpiresAt = created.ExpiresAt
 		out.Body.ExpiresInSeconds = created.ExpiresInSeconds
 		out.Body.ServerURL = requestOrigin(ctx)
-		out.Body.ServerTitle = s.config.ServerTitle
+		out.Body.ServerTitle = runtimeFrom(ctx).ServerTitle
 		return out, nil
 	})
 
@@ -215,6 +215,7 @@ func (s *Server) registerDeviceRoutes(api huma.API) {
 		Path:        "/api/v1/admin/devices/pairings/{id}",
 		Summary:     "Check mobile device pairing status",
 	}, func(ctx context.Context, in *pairingIDInput) (*pairingStatusOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -243,6 +244,7 @@ func (s *Server) registerDeviceRoutes(api huma.API) {
 		Summary:       "Cancel a pending mobile device pairing",
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *pairingIDInput) (*struct{}, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -264,6 +266,7 @@ func (s *Server) registerDeviceRoutes(api huma.API) {
 		Summary:      "Rename a connected mobile device",
 		MaxBodyBytes: maxDeviceBodyBytes,
 	}, func(ctx context.Context, in *renameDeviceInput) (*deviceOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -285,6 +288,7 @@ func (s *Server) registerDeviceRoutes(api huma.API) {
 		Summary:       "Disconnect a connected mobile device",
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *deviceIDInput) (*struct{}, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -305,6 +309,7 @@ func (s *Server) registerDeviceRoutes(api huma.API) {
 		Path:        "/api/v1/admin/devices/revoke-all",
 		Summary:     "Disconnect all connected mobile devices",
 	}, func(ctx context.Context, in *adminInput) (*actionOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -325,6 +330,7 @@ func (s *Server) registerDeviceRoutes(api huma.API) {
 		DefaultStatus: http.StatusCreated,
 		MaxBodyBytes:  maxDeviceBodyBytes,
 	}, func(ctx context.Context, in *pairDeviceInput) (*pairDeviceOutput, error) {
+		uc := useCases(ctx)
 		res, err := uc.Devices.PairDevice(ctx, entities.PairDeviceInput{
 			Code:            in.Body.Code,
 			DeviceName:      in.Body.DeviceName,
@@ -344,7 +350,7 @@ func (s *Server) registerDeviceRoutes(api huma.API) {
 		out := &pairDeviceOutput{}
 		out.Body.Device = deviceFromEntity(res.Device)
 		out.Body.Token = res.Token
-		out.Body.Server = deviceServerInfo{TimeZone: res.ServerTimeZone, Title: s.config.ServerTitle, Version: config.Version(), SignPublicKey: res.ServerSignKey, E2EE: e2eeScheme(res.ServerSignKey)}
+		out.Body.Server = deviceServerInfo{TimeZone: res.ServerTimeZone, Title: runtimeFrom(ctx).ServerTitle, Version: config.Version(), SignPublicKey: res.ServerSignKey, E2EE: e2eeScheme(res.ServerSignKey)}
 		return out, nil
 	})
 
@@ -354,6 +360,7 @@ func (s *Server) registerDeviceRoutes(api huma.API) {
 		Path:        "/api/v1/devices/me",
 		Summary:     "Read the authenticated mobile device summary",
 	}, func(ctx context.Context, in *deviceAuthInput) (*deviceMeOutput, error) {
+		uc := useCases(ctx)
 		principal, err := s.requireDeviceAuth(ctx, in.Authorization)
 		if err != nil {
 			return nil, err
@@ -367,7 +374,7 @@ func (s *Server) registerDeviceRoutes(api huma.API) {
 		}
 		out := &deviceMeOutput{}
 		out.Body.Device = deviceFromEntity(summary.Device)
-		out.Body.Server = deviceServerInfo{TimeZone: summary.ServerTimeZone, Title: s.config.ServerTitle, Version: config.Version(), SignPublicKey: summary.ServerSignKey, E2EE: e2eeScheme(summary.ServerSignKey), PushRelay: devicePushRelayFromEntity(summary.Relay)}
+		out.Body.Server = deviceServerInfo{TimeZone: summary.ServerTimeZone, Title: runtimeFrom(ctx).ServerTitle, Version: config.Version(), SignPublicKey: summary.ServerSignKey, E2EE: e2eeScheme(summary.ServerSignKey), PushRelay: devicePushRelayFromEntity(summary.Relay)}
 		return out, nil
 	})
 
@@ -378,6 +385,7 @@ func (s *Server) registerDeviceRoutes(api huma.API) {
 		Summary:       "Disconnect the authenticated mobile device",
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *deviceAuthInput) (*struct{}, error) {
+		uc := useCases(ctx)
 		principal, err := s.requireDeviceAuth(ctx, in.Authorization)
 		if err != nil {
 			return nil, err

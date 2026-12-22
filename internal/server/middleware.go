@@ -180,7 +180,7 @@ func (s *Server) requireSession(ctx context.Context, cookieValue string) (entiti
 		s.logger.Warn(logging.CategorySecurity, "admin session missing")
 		return entities.AdminPrincipal{}, huma.Error401Unauthorized("admin session required")
 	}
-	principal, err := s.config.UseCases.Admin.AuthenticateSession(ctx, cookieValue)
+	principal, err := useCases(ctx).Admin.AuthenticateSession(ctx, cookieValue)
 	if err != nil {
 		s.logger.Warn(logging.CategorySecurity, "admin session rejected")
 		return entities.AdminPrincipal{}, huma.Error401Unauthorized("admin session required")
@@ -202,7 +202,7 @@ func (s *Server) requireDeviceAuth(ctx context.Context, authHeader string) (enti
 		s.logger.Warn(logging.CategorySecurity, "device token missing or malformed")
 		return entities.ClientPrincipal{}, huma.Error401Unauthorized(entities.ErrInvalidDeviceToken.Error())
 	}
-	principal, err := s.config.UseCases.Devices.AuthenticateDevice(ctx, token)
+	principal, err := useCases(ctx).Devices.AuthenticateDevice(ctx, token)
 	if err != nil {
 		s.logger.Warn(logging.CategorySecurity, "device token rejected")
 		return entities.ClientPrincipal{}, huma.Error401Unauthorized(entities.ErrInvalidDeviceToken.Error())

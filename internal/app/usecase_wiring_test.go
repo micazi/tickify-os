@@ -86,11 +86,11 @@ func installDecisionClock(t *testing.T, s *Server, now *time.Time) {
 	<-s.watchdogDone
 	bundle := usecases.New(s.store, usecases.WithClock(func() time.Time { return *now }),
 		usecases.WithEventPublisher(s.hub), usecases.WithDecisionWaiter(s.hub.DecisionWaiter()))
-	srv, err := server.New(server.Config{UseCases: bundle, Hub: s.hub})
+	handler, err := s.srv.Bind(server.Runtime{UseCases: bundle, Hub: s.hub})
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.srv = srv
+	s.handler.Store(&handler)
 }
 
 func TestDecisionDeleteHonorsOwnershipBeforeDeadlineResolution(t *testing.T) {

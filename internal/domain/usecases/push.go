@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	mrand "math/rand/v2"
 	"slices"
 	"strings"
 	"time"
@@ -611,26 +612,72 @@ func (uc *PushUseCases) RefreshRelayStatus(ctx context.Context) error {
 }
 
 // Run processes published ticks and delivers the outbox until ctx is cancelled.
-// It also refreshes the relay status at start and every relayRefreshEvery.
-func (uc *PushUseCases) Run(ctx context.Context) {
+// Stopping starts no new send: the one in progress finishes unless send is
+// cancelled, and ticks still waiting are written to the outbox.
+//
+// The relay status is refreshed at start and every relayRefreshEvery. A
+// non-zero refreshEvery replaces that interval and delays the first refresh by a
+// random part of it.
+func (uc *PushUseCases) Run(ctx, send context.Context, refreshEvery time.Duration) {
+	// Database work is never cut short, so that nothing published is lost.
+	db := context.WithoutCancel(ctx)
+	panics := 0
+	guard := func(op string, step func() error) {
+		err := Recover(func() { uc.report(op, step()) })
+		if err == nil {
+			panics = 0
+			return
+		}
+		panics++
+		_ = Recover(func() { uc.report(op, err) })
+		select {
+		case <-ctx.Done():
+		case <-time.After(PanicDelay(panics)):
+		}
+	}
+	enqueue := func(t entities.Tick) {
+		guard("push-enqueue", func() error { return uc.enqueueTick(db, t) })
+	}
+	deliver := func() {
+		guard("push-deliver", func() error { return uc.deliverDue(ctx, db, send) })
+	}
+	refresh := func() {
+		guard("push-relay-status", func() error { return uc.RefreshRelayStatus(ctx) })
+	}
+
+	first := time.Duration(0)
+	if refreshEvery <= 0 {
+		refreshEvery = relayRefreshEvery
+		refresh()
+		first = refreshEvery
+	} else {
+		first = mrand.N(refreshEvery)
+	}
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
-	refresh := time.NewTicker(relayRefreshEvery)
-	defer refresh.Stop()
-	uc.report("push-relay-status", uc.RefreshRelayStatus(ctx))
+	refreshTimer := time.NewTimer(first)
+	defer refreshTimer.Stop()
 	for {
 		select {
 		case <-ctx.Done():
-			return
-		case <-refresh.C:
-			uc.report("push-relay-status", uc.RefreshRelayStatus(ctx))
+			for {
+				select {
+				case t := <-uc.ticks:
+					enqueue(t)
+				default:
+					return
+				}
+			}
+		case <-refreshTimer.C:
+			refreshTimer.Reset(refreshEvery)
+			refresh()
 		case t := <-uc.ticks:
-			uc.report("push-enqueue", uc.enqueueTick(ctx, t))
-			uc.report("push-deliver", uc.DeliverDue(ctx))
+			enqueue(t)
+			deliver()
 		case <-uc.wake:
-			uc.report("push-deliver", uc.DeliverDue(ctx))
+			deliver()
 		case <-ticker.C:
-			uc.report("push-deliver", uc.DeliverDue(ctx))
+			deliver()
 		}
 	}
 }
@@ -648,6 +695,12 @@ func (uc *PushUseCases) collapseKey(tickID string, event entities.PushEvent) str
 
 // DeliverDue seals and sends every due outbox item. Exposed for tests.
 func (uc *PushUseCases) DeliverDue(ctx context.Context) error {
+	return uc.deliverDue(ctx, ctx, ctx)
+}
+
+// deliverDue starts no further send once stop is cancelled. It reads and writes
+// with ctx and calls the relay with send.
+func (uc *PushUseCases) deliverDue(stop, ctx, send context.Context) error {
 	if uc.gateway == nil {
 		return nil
 	}
@@ -740,10 +793,17 @@ func (uc *PushUseCases) DeliverDue(ctx context.Context) error {
 		if len(targets) == 0 {
 			continue
 		}
+		if stop.Err() != nil {
+			return nil
+		}
 		first := sendItems[0]
-		results, sendErr := uc.gateway.Push(ctx, cfg, entities.RelayPushRequest{
+		results, sendErr := uc.gateway.Push(send, cfg, entities.RelayPushRequest{
 			Targets: targets, Urgent: first.Urgent, CollapseKey: uc.collapseKey(first.TickID, first.Event), TTLSeconds: 3600,
 		})
+		if sendErr != nil && send.Err() != nil {
+			// The send was cut off, so it stays queued as it was.
+			return nil
+		}
 		if err := uc.applyResults(ctx, sendItems, results.Targets, sendErr, now); err != nil {
 			return err
 		}

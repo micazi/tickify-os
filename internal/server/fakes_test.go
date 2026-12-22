@@ -349,22 +349,25 @@ func signSession(secret string, expires time.Time, version int64, nonce string) 
 
 type testServer struct {
 	*Server
-	store *fakeStore
-	hub   *realtime.Hub
+	store   *fakeStore
+	hub     *realtime.Hub
+	handler http.Handler
 }
+
+func (ts *testServer) Handler() http.Handler            { return ts.handler }
+func (ts *testServer) BeginShutdown()                   { ts.hub.Close() }
+func (ts *testServer) ShutdownChannel() <-chan struct{} { return ts.hub.Done() }
 
 func newUnitServer(t *testing.T, mutate func(*Config)) *testServer {
 	t.Helper()
 	store := newFakeStore()
 	hub := realtime.NewHub()
-	cfg := Config{
-		UseCases: usecases.New(store,
-			usecases.WithClock(func() time.Time { return testNow }),
-			usecases.WithSecretKey(testSecret),
-			usecases.WithEventPublisher(hub),
-		),
-		Hub: hub,
-	}
+	uc := usecases.New(store,
+		usecases.WithClock(func() time.Time { return testNow }),
+		usecases.WithSecretKey(testSecret),
+		usecases.WithEventPublisher(hub),
+	)
+	cfg := Config{}
 	if mutate != nil {
 		mutate(&cfg)
 	}
@@ -372,8 +375,12 @@ func newUnitServer(t *testing.T, mutate func(*Config)) *testServer {
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	t.Cleanup(s.BeginShutdown)
-	return &testServer{Server: s, store: store, hub: hub}
+	handler, err := s.Bind(Runtime{UseCases: uc, Hub: hub})
+	if err != nil {
+		t.Fatalf("Bind: %v", err)
+	}
+	t.Cleanup(hub.Close)
+	return &testServer{Server: s, store: store, hub: hub, handler: handler}
 }
 
 // validSession registers and returns a signed, unexpired session cookie value.

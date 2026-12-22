@@ -43,7 +43,7 @@ type tickOutput struct {
 	Body   TickResponse
 }
 
-func newPublicAPI(mux *http.ServeMux) huma.API {
+func newPublicAPI(mux *recordingMux) huma.API {
 	cfg := huma.DefaultConfig("Tickify API", config.Version())
 	cfg.Components.Schemas = huma.NewMapRegistry(schemaPrefix, publicSchemaName)
 	cfg.Info.Description = "Send Notification, Progress, and Decision Ticks using a Ticker Key. Create Tickers and manage the server in the web dashboard."
@@ -67,14 +67,13 @@ func bearerKey(authorization string) (string, error) {
 }
 
 func (s *Server) registerPublicRoutes(api huma.API) {
-	uc := s.config.UseCases
-
 	huma.Register(api, huma.Operation{
 		OperationID: "create-notification",
 		Method:      http.MethodPost,
 		Path:        "/api/v1/notify",
 		Summary:     "Create an immutable Notification Tick",
 	}, func(ctx context.Context, in *notifyInput) (*tickOutput, error) {
+		uc := useCases(ctx)
 		key, err := bearerKey(in.Authorization)
 		if err != nil {
 			return nil, s.mapError("create-notification", err, "could not create notification")
@@ -92,6 +91,7 @@ func (s *Server) registerPublicRoutes(api huma.API) {
 		Path:        "/api/v1/progress/{external_id}",
 		Summary:     "Create or update a root or child Progress Tick",
 	}, func(ctx context.Context, in *progressInput) (*tickOutput, error) {
+		uc := useCases(ctx)
 		key, err := bearerKey(in.Authorization)
 		if err != nil {
 			return nil, s.mapError("update-progress", err, "could not save progress")
@@ -113,6 +113,7 @@ func (s *Server) registerPublicRoutes(api huma.API) {
 		Path:        "/api/v1/progress/{external_id}",
 		Summary:     "Retrieve an owned Progress Tick and its children",
 	}, func(ctx context.Context, in *getProgressInput) (*tickOutput, error) {
+		uc := useCases(ctx)
 		key, err := bearerKey(in.Authorization)
 		if err != nil {
 			return nil, s.mapError("get-progress", err, "could not load progress")
@@ -130,6 +131,7 @@ func (s *Server) registerPublicRoutes(api huma.API) {
 		Path:        "/api/v1/decide",
 		Summary:     "Create a Decision Tick; optionally await its resolution",
 	}, func(ctx context.Context, in *decisionInput) (*tickOutput, error) {
+		uc := useCases(ctx)
 		key, err := bearerKey(in.Authorization)
 		if err != nil {
 			return nil, s.mapError("create-decision", err, "could not create Decision")
@@ -162,6 +164,7 @@ func (s *Server) registerPublicRoutes(api huma.API) {
 		Path:        "/api/v1/decisions/{id}",
 		Summary:     "Retrieve an owned Decision Tick",
 	}, func(ctx context.Context, in *getDecisionInput) (*tickOutput, error) {
+		uc := useCases(ctx)
 		key, err := bearerKey(in.Authorization)
 		if err != nil {
 			return nil, s.mapError("get-decision", err, "could not load Decision")
@@ -179,6 +182,7 @@ func (s *Server) registerPublicRoutes(api huma.API) {
 		Path:        "/api/v1/decisions/{id}",
 		Summary:     "Cancel an owned Decision without a fallback",
 	}, func(ctx context.Context, in *getDecisionInput) (*tickOutput, error) {
+		uc := useCases(ctx)
 		key, err := bearerKey(in.Authorization)
 		if err != nil {
 			return nil, s.mapError("cancel-decision", err, "could not cancel Decision")

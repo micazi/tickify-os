@@ -14,6 +14,7 @@ import (
 
 func (s *Server) streamHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		rt := runtimeFrom(r.Context())
 		var (
 			validate      func() bool
 			invalidReason string
@@ -25,7 +26,7 @@ func (s *Server) streamHandler() http.HandlerFunc {
 			}
 			rawToken, _ := extractDeviceBearer(authHeader)
 			validate = func() bool {
-				return s.config.UseCases.Devices.ValidateDeviceToken(r.Context(), rawToken)
+				return rt.UseCases.Devices.ValidateDeviceToken(r.Context(), rawToken)
 			}
 			invalidReason = "device_revoked"
 		} else {
@@ -40,7 +41,7 @@ func (s *Server) streamHandler() http.HandlerFunc {
 				return
 			}
 			validate = func() bool {
-				_, ok := s.config.UseCases.Admin.ValidateSession(r.Context(), cookie.Value)
+				_, ok := rt.UseCases.Admin.ValidateSession(r.Context(), cookie.Value)
 				return ok
 			}
 			invalidReason = "session_invalidated"
@@ -70,7 +71,7 @@ func (s *Server) streamHandler() http.HandlerFunc {
 		w.Header().Set("Cache-Control", "no-cache, no-transform")
 		w.Header().Set("X-Accel-Buffering", "no")
 
-		updates, unsubscribe := s.hub.SubscribeFiltered(topicFilter)
+		updates, unsubscribe := rt.Hub.SubscribeFiltered(topicFilter)
 		defer unsubscribe()
 		if _, err := fmt.Fprint(w, ": connected\n\n"); err != nil {
 			s.logger.Debug(logging.CategoryHTTP, "sse stream disconnected", slog.String("reason", "write_error"))

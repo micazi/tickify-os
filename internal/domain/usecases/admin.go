@@ -89,6 +89,19 @@ func generateRecoveryCodes() ([]string, []string, error) {
 
 // Bootstrap creates the initial administrator account if absent.
 func (uc *AdminUseCases) Bootstrap(ctx context.Context, username, password string) error {
+	// An existing account keeps its password, so skip the costly hash.
+	var account entities.AdminAccount
+	err := uc.txRunner.Read(ctx, func(r ports.ReadTx) error {
+		var err error
+		account, err = r.Admin().GetAccount(ctx)
+		return err
+	})
+	if err != nil && !errors.Is(err, entities.ErrNotFound) {
+		return err
+	}
+	if account.PasswordHash != "" {
+		return nil
+	}
 	hash, err := hashPassword(password)
 	if err != nil {
 		return err

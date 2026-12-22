@@ -167,10 +167,9 @@ type logoDeleteInput struct {
 	Mode    string `path:"mode"`
 }
 
-func (s *Server) registerAdminRoutes(mux *http.ServeMux, api huma.API) {
-	uc := s.config.UseCases
-
+func (s *Server) registerAdminRoutes(mux *recordingMux, api huma.API) {
 	huma.Register(api, huma.Operation{OperationID: "login", Method: http.MethodPost, Path: "/api/v1/session", Summary: "Sign in as administrator"}, func(ctx context.Context, input *sessionInput) (*sessionOutput, error) {
+		uc := useCases(ctx)
 		res, err := uc.Admin.Login(ctx, input.Body.Username, input.Body.Password, input.Body.Code, input.UserAgent)
 		if err != nil {
 			return nil, s.mapError("login", err, "could not verify credentials")
@@ -189,6 +188,7 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux, api huma.API) {
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "admin-account", Method: http.MethodGet, Path: "/api/v1/admin/account", Summary: "Get administrator account"}, func(ctx context.Context, input *adminInput) (*accountOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, input.Session); err != nil {
 			return nil, err
 		}
@@ -201,6 +201,7 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux, api huma.API) {
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "admin-password", Method: http.MethodPut, Path: "/api/v1/admin/account/password", Summary: "Change administrator password"}, func(ctx context.Context, input *passwordInput) (*passwordOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, input.Session); err != nil {
 			return nil, err
 		}
@@ -219,6 +220,7 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux, api huma.API) {
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "admin-preferences", Method: http.MethodPut, Path: "/api/v1/admin/preferences", Summary: "Update administrator preferences"}, func(ctx context.Context, input *preferencesInput) (*accountOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, input.Session); err != nil {
 			return nil, err
 		}
@@ -240,6 +242,7 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux, api huma.API) {
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "logout", Method: http.MethodPost, Path: "/api/v1/session/logout", Summary: "Sign out administrator"}, func(ctx context.Context, input *adminInput) (*actionOutput, error) {
+		uc := useCases(ctx)
 		principal, err := s.requireSession(ctx, input.Session)
 		if err != nil {
 			return nil, err
@@ -257,6 +260,7 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux, api huma.API) {
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "revoke-other-sessions", Method: http.MethodPost, Path: "/api/v1/admin/sessions/revoke-others", Summary: "Sign out other administrator sessions"}, func(ctx context.Context, input *adminInput) (*actionOutput, error) {
+		uc := useCases(ctx)
 		principal, err := s.requireSession(ctx, input.Session)
 		if err != nil {
 			return nil, err
@@ -272,6 +276,7 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux, api huma.API) {
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "admin-sessions", Method: http.MethodGet, Path: "/api/v1/admin/sessions", Summary: "List signed-in administrator sessions"}, func(ctx context.Context, input *adminInput) (*sessionsOutput, error) {
+		uc := useCases(ctx)
 		principal, err := s.requireSession(ctx, input.Session)
 		if err != nil {
 			return nil, err
@@ -295,6 +300,7 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux, api huma.API) {
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "totp-setup", Method: http.MethodPost, Path: "/api/v1/admin/2fa/setup", Summary: "Begin authenticator app setup"}, func(ctx context.Context, input *setupInput) (*setupOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, input.Session); err != nil {
 			return nil, err
 		}
@@ -314,6 +320,7 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux, api huma.API) {
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "totp-confirm", Method: http.MethodPost, Path: "/api/v1/admin/2fa/confirm", Summary: "Confirm authenticator app setup"}, func(ctx context.Context, input *confirmInput) (*recoveryOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, input.Session); err != nil {
 			return nil, err
 		}
@@ -329,6 +336,7 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux, api huma.API) {
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "totp-disable", Method: http.MethodDelete, Path: "/api/v1/admin/2fa", Summary: "Disable authenticator app 2FA"}, func(ctx context.Context, input *disableInput) (*actionOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, input.Session); err != nil {
 			return nil, err
 		}
@@ -344,6 +352,7 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux, api huma.API) {
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "totp-recovery-codes", Method: http.MethodPost, Path: "/api/v1/admin/2fa/recovery-codes", Summary: "Regenerate 2FA recovery codes"}, func(ctx context.Context, input *disableInput) (*recoveryOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, input.Session); err != nil {
 			return nil, err
 		}
@@ -358,17 +367,19 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux, api huma.API) {
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "public-appearance", Method: http.MethodGet, Path: "/api/v1/appearance", Summary: "Get public appearance settings"}, func(ctx context.Context, _ *struct{}) (*appearanceOutput, error) {
+		uc := useCases(ctx)
 		a, err := uc.Appearance.Get(ctx)
 		if err != nil {
 			s.logger.Error(logging.CategoryHTTP, "could not load appearance", slog.Any("error", err))
 			return nil, huma.Error500InternalServerError("could not load appearance")
 		}
 		body := appearanceFromEntity(a)
-		body.ServerTitle = s.config.ServerTitle
+		body.ServerTitle = runtimeFrom(ctx).ServerTitle
 		return &appearanceOutput{Body: body}, nil
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "set-appearance-colors", Method: http.MethodPut, Path: "/api/v1/admin/appearance/colors", Summary: "Set light and dark brand colors"}, func(ctx context.Context, input *colorInput) (*appearanceOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, input.Session); err != nil {
 			return nil, err
 		}
@@ -380,6 +391,7 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux, api huma.API) {
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "upload-appearance-logo", Method: http.MethodPut, Path: "/api/v1/admin/appearance/logo/{mode}", Summary: "Upload a light or dark logo"}, func(ctx context.Context, input *logoInput) (*appearanceOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, input.Session); err != nil {
 			return nil, err
 		}
@@ -391,6 +403,7 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux, api huma.API) {
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "reset-appearance-logo", Method: http.MethodDelete, Path: "/api/v1/admin/appearance/logo/{mode}", Summary: "Reset a light or dark logo"}, func(ctx context.Context, input *logoDeleteInput) (*appearanceOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, input.Session); err != nil {
 			return nil, err
 		}
@@ -402,6 +415,7 @@ func (s *Server) registerAdminRoutes(mux *http.ServeMux, api huma.API) {
 	})
 
 	mux.HandleFunc("GET /api/v1/appearance/logo/{mode}", func(w http.ResponseWriter, r *http.Request) {
+		uc := useCases(r.Context())
 		mode := r.PathValue("mode")
 		if !entities.ValidLogoMode(mode) {
 			http.NotFound(w, r)

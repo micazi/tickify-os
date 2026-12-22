@@ -33,6 +33,8 @@ docker compose logs --tail=100 tickify
 
 Use the `category` field to find startup and shutdown events (`lifecycle`), HTTP and streams (`http`), login and origin rejections (`security`), timeout processing (`watchdog`), and migration or storage events (`persistence`). Use `GET /healthz` to check HTTP reachability.
 
+On `SIGTERM` or an interrupt, Tickify closes live streams, finishes requests in progress and the push being sent, then exits. This takes at most about 9 seconds, within Docker's default 10-second stop timeout. Unsent pushes are kept and sent after the next start; a push cut off at the limit may arrive twice.
+
 | Symptom | What to check |
 | --- | --- |
 | Server exits at startup | Required variables, port conflicts, writable storage and migration messages. |

@@ -1,0 +1,1 @@
+{"additionalProperties":false,"description":"An option offered by a Decision; shared between its request and response.","properties":{"id":{"description":"Unique option identifier used for selections and defaults.","type":"string"},"label":{"description":"Human-readable option label displayed to the administrator.","type":"string"}},"required":["id","label"],"type":"object"}

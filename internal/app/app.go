@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/micazi/tickify-os/internal/core/config"
@@ -33,7 +34,13 @@ type Config struct {
 	DisableAdminLoginRateLimit bool
 	// PushRelayURL overrides the default push relay; empty keeps the default.
 	PushRelayURL string
-	Logger       *logging.Logger
+	// RelayRefreshEvery replaces how often the relay status is checked, delaying
+	// the first check by a random part of it; zero keeps the default.
+	RelayRefreshEvery time.Duration
+	// Server, when set, serves this instance in place of a new one; the
+	// dashboard, origin and proxy settings then come from it.
+	Server *server.Server
+	Logger *logging.Logger
 }
 
 // App owns the SQLite store, watchdog, and HTTP server.
@@ -44,9 +51,11 @@ type App struct {
 	hub            *realtime.Hub
 	useCases       *usecases.Bundle
 	srv            *server.Server
+	handler        atomic.Pointer[http.Handler]
 	watchdogCancel context.CancelFunc
 	watchdogDone   chan struct{}
 	pushCancel     context.CancelFunc
+	pushAbort      context.CancelFunc
 	pushDone       chan struct{}
 	shutdownOnce   sync.Once
 	closeOnce      sync.Once
@@ -121,33 +130,38 @@ func newWithAssets(cfg Config, distFS fs.FS) (*App, error) {
 		watchdogDone: make(chan struct{}),
 	}
 
-	srv, err := server.New(server.Config{
-		UseCases:                 uc,
-		Hub:                      hub,
-		Logger:                   logger,
-		DashboardFS:              servedDashboard,
-		LogoFS:                   distFS,
-		AllowedOrigin:            allowedOrigin,
-		ServerTitle:              cfg.ServerTitle,
-		IsReverseProxied:         cfg.IsReverseProxied,
-		DisableEmbeddedDashboard: cfg.DisableEmbeddedDashboard,
-	})
-	if err != nil {
+	app.srv = cfg.Server
+	if app.srv == nil {
+		app.srv, err = server.New(server.Config{
+			Logger:                   logger,
+			DashboardFS:              servedDashboard,
+			LogoFS:                   distFS,
+			AllowedOrigin:            allowedOrigin,
+			IsReverseProxied:         cfg.IsReverseProxied,
+			DisableEmbeddedDashboard: cfg.DisableEmbeddedDashboard,
+		})
+		if err != nil {
+			_ = store.Close()
+			return nil, err
+		}
+	}
+	if err := app.bind(cfg.ServerTitle); err != nil {
 		_ = store.Close()
 		return nil, err
 	}
-	app.srv = srv
 
 	wdCtx, wdCancel := context.WithCancel(context.Background())
 	app.watchdogCancel = wdCancel
 	go app.runWatchdog(wdCtx)
 
 	pushCtx, pushCancel := context.WithCancel(context.Background())
+	sendCtx, sendCancel := context.WithCancel(context.Background())
 	app.pushCancel = pushCancel
+	app.pushAbort = sendCancel
 	app.pushDone = make(chan struct{})
 	go func() {
 		defer close(app.pushDone)
-		uc.Push.Run(pushCtx)
+		uc.Push.Run(pushCtx, sendCtx, cfg.RelayRefreshEvery)
 	}()
 
 	logger.Info(logging.CategoryLifecycle, "tickify application initialized",
@@ -166,32 +180,59 @@ func newWithAssets(cfg Config, distFS fs.FS) (*App, error) {
 	return app, nil
 }
 
-// Handler returns the root HTTP handler.
-func (a *App) Handler() http.Handler { return a.srv.Handler() }
-
-// BeginShutdown stops the background watchdog, closes SSE streams, and signals
-// awaiting Decisions to exit with 503 without cancelling them.
-func (a *App) BeginShutdown() {
-	a.shutdownOnce.Do(func() {
-		a.logger.Info(logging.CategoryLifecycle, "tickify shutdown initiated")
-		if a.watchdogCancel != nil {
-			a.watchdogCancel()
-			<-a.watchdogDone
-		}
-		if a.pushCancel != nil {
-			a.pushCancel()
-			<-a.pushDone
-		}
-		if a.srv != nil {
-			a.srv.BeginShutdown()
-		}
+// Handler returns the root HTTP handler. It stays valid across SetServerTitle.
+func (a *App) Handler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		(*a.handler.Load()).ServeHTTP(w, r)
 	})
 }
 
-// Close stops background work (if not already stopped) and closes the database.
-func (a *App) Close() error {
+// SetServerTitle changes the title served to requests that start from now on.
+func (a *App) SetServerTitle(title string) {
+	if err := a.bind(title); err != nil {
+		a.logger.Error(logging.CategoryLifecycle, "server title change failed", slog.Any("error", err))
+	}
+}
+
+func (a *App) bind(title string) error {
+	handler, err := a.srv.Bind(server.Runtime{UseCases: a.useCases, Hub: a.hub, ServerTitle: title})
+	if err != nil {
+		return err
+	}
+	a.handler.Store(&handler)
+	return nil
+}
+
+// BeginShutdown closes SSE streams and signals awaiting Decisions to exit with
+// 503 without cancelling them. Background work runs until Close, so that requests
+// still in progress are handled in full.
+func (a *App) BeginShutdown() {
+	a.shutdownOnce.Do(func() {
+		a.logger.Info(logging.CategoryLifecycle, "tickify shutdown initiated")
+		a.hub.Close()
+	})
+}
+
+// Close stops background work and closes the database. Call it once requests
+// have finished. It waits for a push send in progress and keeps unsent alerts
+// for the next start.
+func (a *App) Close() error { return a.CloseContext(context.Background()) }
+
+// CloseContext is Close with a limit on that wait: a send still in progress when
+// ctx ends is cut off, stays queued, and may be delivered twice.
+func (a *App) CloseContext(ctx context.Context) error {
 	a.BeginShutdown()
 	a.closeOnce.Do(func() {
+		a.watchdogCancel()
+		<-a.watchdogDone
+		a.pushCancel()
+		select {
+		case <-a.pushDone:
+		case <-ctx.Done():
+			a.pushAbort()
+			<-a.pushDone
+		}
+		a.pushAbort()
 		a.closeErr = a.store.Close()
 	})
 	return a.closeErr
@@ -201,22 +242,41 @@ func (a *App) runWatchdog(ctx context.Context) {
 	defer close(a.watchdogDone)
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
-	progressTicks := 0
+	progressTicks, panics := 0, 0
+	guard := func(step func()) {
+		err := usecases.Recover(step)
+		if err == nil {
+			panics = 0
+			return
+		}
+		panics++
+		_ = usecases.Recover(func() {
+			a.logger.Error(logging.CategoryWatchdog, "watchdog panicked", slog.Any("error", err))
+		})
+		select {
+		case <-ctx.Done():
+		case <-time.After(usecases.PanicDelay(panics)):
+		}
+	}
 	for {
 		select {
 		case <-ticker.C:
-			if err := a.useCases.Decisions.ExpirePending(ctx); err != nil && ctx.Err() == nil {
-				a.logger.Error(logging.CategoryWatchdog, "decision watchdog failed", slog.Any("error", err))
-			}
+			guard(func() {
+				if err := a.useCases.Decisions.ExpirePending(ctx); err != nil && ctx.Err() == nil {
+					a.logger.Error(logging.CategoryWatchdog, "decision watchdog failed", slog.Any("error", err))
+				}
+			})
 			progressTicks++
 			if progressTicks >= 15 {
 				progressTicks = 0
-				expired, err := a.useCases.Progress.ExpireStale(ctx)
-				if err != nil && ctx.Err() == nil {
-					a.logger.Error(logging.CategoryWatchdog, "progress watchdog failed", slog.Any("error", err))
-				} else if len(expired) > 0 {
-					a.logger.Debug(logging.CategoryWatchdog, "expired stale progress ticks", slog.Int("count", len(expired)))
-				}
+				guard(func() {
+					expired, err := a.useCases.Progress.ExpireStale(ctx)
+					if err != nil && ctx.Err() == nil {
+						a.logger.Error(logging.CategoryWatchdog, "progress watchdog failed", slog.Any("error", err))
+					} else if len(expired) > 0 {
+						a.logger.Debug(logging.CategoryWatchdog, "expired stale progress ticks", slog.Int("count", len(expired)))
+					}
+				})
 			}
 		case <-ctx.Done():
 			return

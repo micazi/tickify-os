@@ -94,14 +94,13 @@ func (s *Server) mapPushError(op string, err error, fallback string) error {
 }
 
 func (s *Server) registerPushRoutes(api huma.API) {
-	uc := s.config.UseCases
-
 	huma.Register(api, huma.Operation{
 		OperationID: "admin-push-relay",
 		Method:      http.MethodGet,
 		Path:        "/api/v1/admin/push-relay",
 		Summary:     "Read the push relay setup and device readiness",
 	}, func(ctx context.Context, in *adminInput) (*pushRelayOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -119,6 +118,7 @@ func (s *Server) registerPushRoutes(api huma.API) {
 		Summary:      "Save the push relay key and test the connection",
 		MaxBodyBytes: maxDeviceBodyBytes,
 	}, func(ctx context.Context, in *saveRelayKeyInput) (*pushRelayOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -140,6 +140,7 @@ func (s *Server) registerPushRoutes(api huma.API) {
 		Summary:       "Remove the push relay key and stop relay pushes",
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *adminInput) (*struct{}, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -156,6 +157,7 @@ func (s *Server) registerPushRoutes(api huma.API) {
 		Path:        "/api/v1/admin/push-relay/test",
 		Summary:     "Test the push relay connection",
 	}, func(ctx context.Context, in *adminInput) (*pushRelayOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -173,6 +175,7 @@ func (s *Server) registerPushRoutes(api huma.API) {
 		Summary:       "Send an encrypted test push to one device",
 		DefaultStatus: http.StatusAccepted,
 	}, func(ctx context.Context, in *deviceIDInput) (*actionOutput, error) {
+		uc := useCases(ctx)
 		if _, err := s.requireSession(ctx, in.Session); err != nil {
 			return nil, err
 		}
@@ -194,6 +197,7 @@ func (s *Server) registerPushRoutes(api huma.API) {
 		Summary:      "Register this device's push token",
 		MaxBodyBytes: maxDeviceBodyBytes,
 	}, func(ctx context.Context, in *devicePushInput) (*deviceOutput, error) {
+		uc := useCases(ctx)
 		principal, err := s.requireDeviceAuth(ctx, in.Authorization)
 		if err != nil {
 			return nil, err
@@ -214,6 +218,7 @@ func (s *Server) registerPushRoutes(api huma.API) {
 		Summary:       "Remove this device's push token",
 		DefaultStatus: http.StatusNoContent,
 	}, func(ctx context.Context, in *deviceAuthInput) (*struct{}, error) {
+		uc := useCases(ctx)
 		principal, err := s.requireDeviceAuth(ctx, in.Authorization)
 		if err != nil {
 			return nil, err

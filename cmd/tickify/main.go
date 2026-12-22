@@ -26,6 +26,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -33,6 +34,8 @@ import (
 	"github.com/micazi/tickify-os/internal/core/config"
 	"github.com/micazi/tickify-os/internal/core/logging"
 )
+
+const stopTimeout = 9 * time.Second
 
 func main() {
 	bootstrapLogger := logging.New(logging.Config{
@@ -97,17 +100,12 @@ func main() {
 		logger.Error(logging.CategoryLifecycle, "application initialization failed", slog.Any("error", err))
 		os.Exit(1)
 	}
-	defer func() {
-		if closeErr := instance.Close(); closeErr != nil {
-			logger.Error(logging.CategoryLifecycle, "application close failed", slog.Any("error", closeErr))
-		}
-	}()
-
 	httpServer := &http.Server{
 		Addr:              net.JoinHostPort(cfg.Host, strconv.Itoa(cfg.Port)),
 		Handler:           instance.Handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
+	closeUnusedConnectionsOnShutdown(httpServer)
 	listener, err := net.Listen("tcp", httpServer.Addr)
 	if err != nil {
 		logger.Error(logging.CategoryLifecycle, "failed to listen", slog.String("addr", httpServer.Addr), slog.Any("error", err))
@@ -117,11 +115,16 @@ func main() {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
 	defer signal.Stop(stop)
+	// Carries the stop deadline once no more requests are being served.
+	drained := make(chan time.Time, 1)
 	go func() {
 		sig := <-stop
 		logger.Info(logging.CategoryLifecycle, "shutdown signal received", slog.String("signal", sig.String()))
+		// One budget for requests and the push send in progress, inside the ten
+		// seconds that container runtimes allow by default.
+		deadline := time.Now().Add(stopTimeout)
 		instance.BeginShutdown()
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ctx, cancel := context.WithDeadline(context.Background(), deadline)
 		defer cancel()
 		if err := httpServer.Shutdown(ctx); err != nil {
 			logger.Error(logging.CategoryLifecycle, "shutdown server failed", slog.Any("error", err))
@@ -129,6 +132,7 @@ func main() {
 				logger.Error(logging.CategoryLifecycle, "close server failed", slog.Any("error", closeErr))
 			}
 		}
+		drained <- deadline
 	}()
 
 	logger.Info(logging.CategoryLifecycle, "Tickify self-hosted server listening", slog.String("addr", "http://"+listener.Addr().String()))
@@ -136,4 +140,30 @@ func main() {
 		logger.Error(logging.CategoryLifecycle, "http server serve failed", slog.Any("error", err))
 		os.Exit(1)
 	}
+	// Serve returns as soon as shutdown starts, so wait for it before closing.
+	ctx, cancel := context.WithDeadline(context.Background(), <-drained)
+	defer cancel()
+	if err := instance.CloseContext(ctx); err != nil {
+		logger.Error(logging.CategoryLifecycle, "application close failed", slog.Any("error", err))
+	}
+}
+
+// closeUnusedConnectionsOnShutdown closes connections that have sent no request
+// when shutdown starts. Shutdown otherwise waits five seconds for each, and
+// browsers often open spare ones.
+func closeUnusedConnectionsOnShutdown(server *http.Server) {
+	var unused sync.Map
+	server.ConnState = func(conn net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			unused.Store(conn, struct{}{})
+		} else {
+			unused.Delete(conn)
+		}
+	}
+	server.RegisterOnShutdown(func() {
+		unused.Range(func(conn, _ any) bool {
+			_ = conn.(net.Conn).Close()
+			return true
+		})
+	})
 }

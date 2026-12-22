@@ -327,12 +327,12 @@ func TestExternalDashboardCORS(t *testing.T) {
 func TestNewRejectsInvalidExternalOrigin(t *testing.T) {
 	ts := newUnitServer(t, nil)
 	for _, origin := range []string{"https://dash.example.test/path", "ftp://dash.example.test", "https://user@dash.example.test"} {
-		if _, err := New(Config{UseCases: ts.config.UseCases, Hub: ts.hub, AllowedOrigin: origin}); err == nil {
+		if _, err := New(Config{AllowedOrigin: origin}); err == nil {
 			t.Errorf("New accepted invalid external origin %q", origin)
 		}
 	}
-	if _, err := New(Config{}); err == nil {
-		t.Error("New accepted a configuration without use cases and hub")
+	if _, err := ts.Bind(Runtime{}); err == nil {
+		t.Error("Bind accepted a runtime without use cases and hub")
 	}
 }
 
