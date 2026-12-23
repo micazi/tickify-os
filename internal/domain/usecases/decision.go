@@ -213,11 +213,10 @@ func (uc *DecisionUseCases) ExpirePending(ctx context.Context) error {
 	}
 	now := uc.clock()
 	for _, item := range awaiting {
+		// An unreadable deadline must not keep the others from expiring; the
+		// scheduler reports it.
 		reached, err := DecisionDeadlineReached(item.DeadlineAt, now)
-		if err != nil {
-			return err
-		}
-		if !reached {
+		if err != nil || !reached {
 			continue
 		}
 		_, err = uc.resolve(ctx, "", item.ID, entities.DecisionTimedOut, "", "system", "deadline_reached")

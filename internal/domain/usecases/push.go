@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	mrand "math/rand/v2"
 	"slices"
 	"strings"
@@ -548,6 +549,9 @@ func (uc *PushUseCases) nudge() {
 	}
 }
 
+// errAlertUnbuildable marks an alert that no retry can build.
+var errAlertUnbuildable = errors.New("push alert cannot be built")
+
 // enqueueTick writes one outbox row per push-ready device. Nothing is queued when
 // the relay is not set up.
 func (uc *PushUseCases) enqueueTick(ctx context.Context, t entities.Tick) error {
@@ -558,7 +562,7 @@ func (uc *PushUseCases) enqueueTick(ctx context.Context, t entities.Tick) error 
 	now := uc.clock().UTC()
 	payload, err := buildPushPayload(t, event, now)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", errAlertUnbuildable, err)
 	}
 	queued := false
 	err = uc.txRunner.Write(ctx, func(tx ports.WriteTx) error {
@@ -615,34 +619,72 @@ func (uc *PushUseCases) RefreshRelayStatus(ctx context.Context) error {
 // Stopping starts no new send: the one in progress finishes unless send is
 // cancelled, and ticks still waiting are written to the outbox.
 //
+// The worker sleeps until the next delivery attempt is due, or until woken when
+// there is nothing to send.
+//
 // The relay status is refreshed at start and every relayRefreshEvery. A
 // non-zero refreshEvery replaces that interval and delays the first refresh by a
 // random part of it.
 func (uc *PushUseCases) Run(ctx, send context.Context, refreshEvery time.Duration) {
 	// Database work is never cut short, so that nothing published is lost.
 	db := context.WithoutCancel(ctx)
-	panics := 0
-	guard := func(op string, step func() error) {
-		err := Recover(func() { uc.report(op, step()) })
-		if err == nil {
-			panics = 0
-			return
+	var enqueuing, delivering, scheduling, refreshing Backoff
+	guard := func(backoff *Backoff, op string, step func() error) {
+		var failed error
+		panicked := Recover(func() {
+			failed = step()
+			uc.report(op, failed)
+		})
+		if panicked != nil {
+			_ = Recover(func() { uc.report(op, panicked) })
 		}
-		panics++
-		_ = Recover(func() { uc.report(op, err) })
-		select {
-		case <-ctx.Done():
-		case <-time.After(PanicDelay(panics)):
-		}
+		// Neither of these is a fault to wait out, and waiting would hold back the
+		// alerts behind them. A rejected key is the relay's answer, already acted
+		// on; an alert that cannot be built is dropped.
+		answered := errors.Is(failed, entities.ErrRelayRejected) || errors.Is(failed, errAlertUnbuildable)
+		backoff.Record(panicked != nil || failed != nil && !answered)
 	}
+	// held is the tick that storage failed to take; intake waits for it.
+	var held *entities.Tick
 	enqueue := func(t entities.Tick) {
-		guard("push-enqueue", func() error { return uc.enqueueTick(db, t) })
+		held = nil
+		var err error
+		guard(&enqueuing, "push-enqueue", func() error {
+			err = uc.enqueueTick(db, t)
+			return err
+		})
+		// A tick that panics is not held, or it could stop intake for good.
+		if err != nil && !errors.Is(err, errAlertUnbuildable) {
+			held = &t
+		}
 	}
 	deliver := func() {
-		guard("push-deliver", func() error { return uc.deliverDue(ctx, db, send) })
+		if delivering.Wait() == 0 {
+			guard(&delivering, "push-deliver", func() error { return uc.deliverDue(ctx, db, send) })
+		}
 	}
 	refresh := func() {
-		guard("push-relay-status", func() error { return uc.RefreshRelayStatus(ctx) })
+		guard(&refreshing, "push-relay-status", func() error { return uc.RefreshRelayStatus(ctx) })
+	}
+	// untilDelivery is how long until the outbox needs another look.
+	untilDelivery := func() time.Duration {
+		if d := max(delivering.Wait(), scheduling.Wait()); d > 0 {
+			return d
+		}
+		var next time.Time
+		guard(&scheduling, "push-schedule", func() (err error) {
+			next, err = uc.nextAttempt(db)
+			return err
+		})
+		if d := scheduling.Wait(); d > 0 {
+			return d
+		}
+		if next.IsZero() {
+			return math.MaxInt64
+		}
+		// At least a second, so that an alert that cannot be sent does not spin;
+		// at most a minute, in case the clock jumps.
+		return min(max(next.Sub(uc.clock()), time.Second), time.Minute)
 	}
 
 	first := time.Duration(0)
@@ -653,13 +695,29 @@ func (uc *PushUseCases) Run(ctx, send context.Context, refreshEvery time.Duratio
 	} else {
 		first = mrand.N(refreshEvery)
 	}
-	ticker := time.NewTicker(time.Second)
-	defer ticker.Stop()
 	refreshTimer := time.NewTimer(first)
 	defer refreshTimer.Stop()
+	// Whatever is already due from before a restart goes out now.
+	deliver()
 	for {
+		if held != nil && enqueuing.Wait() == 0 {
+			enqueue(*held)
+			deliver()
+		}
+		ticks, wait := uc.ticks, untilDelivery()
+		if d := enqueuing.Wait(); d > 0 || held != nil {
+			// Ticks stay queued while the outbox cannot take them.
+			ticks, wait = nil, min(wait, d)
+		}
+		var timeout <-chan time.Time
+		if wait < math.MaxInt64 {
+			timeout = time.After(wait)
+		}
 		select {
 		case <-ctx.Done():
+			if held != nil {
+				enqueue(*held)
+			}
 			for {
 				select {
 				case t := <-uc.ticks:
@@ -669,17 +727,38 @@ func (uc *PushUseCases) Run(ctx, send context.Context, refreshEvery time.Duratio
 				}
 			}
 		case <-refreshTimer.C:
-			refreshTimer.Reset(refreshEvery)
 			refresh()
-		case t := <-uc.ticks:
+			refreshTimer.Reset(max(refreshEvery, refreshing.Wait()))
+		case t := <-ticks:
 			enqueue(t)
 			deliver()
 		case <-uc.wake:
 			deliver()
-		case <-ticker.C:
+		case <-timeout:
 			deliver()
 		}
 	}
+}
+
+// nextAttempt is when the earliest queued alert is due; zero when nothing can be
+// sent until the worker is woken.
+func (uc *PushUseCases) nextAttempt(ctx context.Context) (time.Time, error) {
+	var next time.Time
+	if uc.gateway == nil {
+		return next, nil
+	}
+	err := uc.txRunner.Read(ctx, func(r ports.ReadTx) error {
+		settings, err := r.Push().GetSettings(ctx)
+		if err != nil || settings.RelayKeyEnc == "" {
+			return err
+		}
+		at, ok, err := r.Push().NextAttempt(ctx)
+		if ok {
+			next = time.Unix(at, 0)
+		}
+		return err
+	})
+	return next, err
 }
 
 func pushBackoff(attempts int) time.Duration {

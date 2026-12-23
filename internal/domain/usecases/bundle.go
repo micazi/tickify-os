@@ -86,6 +86,10 @@ type Bundle struct {
 	Appearance    *AppearanceUseCases
 	Devices       *DeviceUseCases
 	Push          *PushUseCases
+	// DeadlinesChanged receives after a committed change that may have moved a
+	// Decision or Progress deadline. Signals coalesce, so look for the next
+	// deadline after receiving.
+	DeadlinesChanged <-chan struct{}
 }
 
 // New constructs a Bundle bound to txRunner.
@@ -100,10 +104,13 @@ func New(txRunner ports.TransactionRunner, opts ...Option) *Bundle {
 		}
 	}
 	push := newPushUseCases(txRunner, cfg.clock, cfg.secretKey, cfg.pushGateway, cfg.relayURL)
+	deadlines := make(chan struct{}, 1)
+	fanout := fanoutPublisher{first: cfg.publisher, deadlines: deadlines}
 	if cfg.pushGateway != nil {
 		// Committed Ticks also reach the push worker (alert rules, non-blocking).
-		cfg.publisher = fanoutPublisher{first: cfg.publisher, push: push}
+		fanout.push = push
 	}
+	cfg.publisher = fanout
 	decisions := &DecisionUseCases{
 		txRunner:   txRunner,
 		clock:      cfg.clock,
@@ -122,6 +129,8 @@ func New(txRunner ports.TransactionRunner, opts ...Option) *Bundle {
 		Appearance:    &AppearanceUseCases{txRunner: txRunner},
 		Devices:       &DeviceUseCases{txRunner: txRunner, clock: cfg.clock, secretKey: cfg.secretKey},
 		Push:          push,
+
+		DeadlinesChanged: deadlines,
 	}
 }
 
@@ -175,13 +184,22 @@ func withTickerTx[T ports.ReadTx](ctx context.Context, run func(context.Context,
 }
 
 type fanoutPublisher struct {
-	first ports.EventPublisher
-	push  *PushUseCases
+	first     ports.EventPublisher
+	push      *PushUseCases
+	deadlines chan<- struct{}
 }
 
 func (f fanoutPublisher) Publish(tick entities.Tick) {
 	if f.first != nil {
 		f.first.Publish(tick)
 	}
-	f.push.Publish(tick)
+	if tick.Type == entities.TickDecision || tick.Type == entities.TickProgress {
+		select {
+		case f.deadlines <- struct{}{}:
+		default:
+		}
+	}
+	if f.push != nil {
+		f.push.Publish(tick)
+	}
 }

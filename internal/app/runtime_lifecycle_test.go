@@ -227,6 +227,8 @@ func TestCloseStartsNoFurtherSendFromADueBatch(t *testing.T) {
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
+	// Rows written behind the app's back are announced by saving the key again.
+	mustStatus(t, request(t, s, http.MethodPut, "/api/v1/admin/push-relay", map[string]string{"key": secondRelayKey}, loginWith(t, s, firstPassword), ""), http.StatusOK)
 	waitFor(t, 5*time.Second, "the first send", func() bool { total, _, _ := relay.counts(); return total == 1 })
 
 	closed := make(chan error, 1)
@@ -429,7 +431,13 @@ func TestPanicInTheWatchdogIsContained(t *testing.T) {
 	_, firstKey := createTicker(t, first, loginWith(t, first, firstPassword))
 	_, secondKey := createTicker(t, second, loginWith(t, second, firstPassword))
 
-	// Break the watchdog's query until it has reported the error once.
+	// Break the watchdog's query until it has reported the error once. A pending
+	// deadline is what makes it run.
+	mustStatus(t, request(t, first, http.MethodPost, "/api/v1/decide", map[string]any{
+		"request_id": "due", "title": "due",
+		"options":     []map[string]string{{"id": "yes", "label": "Yes"}, {"id": "no", "label": "No"}},
+		"deadline_at": time.Now().Add(1500 * time.Millisecond).UTC().Format(time.RFC3339Nano),
+	}, nil, firstKey), http.StatusCreated)
 	db := openSideDatabase(t, firstDir)
 	if _, err := db.Exec(`ALTER TABLE decisions RENAME TO decisions_hidden`); err != nil {
 		t.Fatal(err)

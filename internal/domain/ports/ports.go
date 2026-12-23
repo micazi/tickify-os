@@ -179,6 +179,8 @@ type PushRepository interface {
 	SaveCheck(ctx context.Context, check entities.RelayCheck) error
 	Enqueue(ctx context.Context, item entities.PushOutboxItem) (bool, error)
 	Due(ctx context.Context, nowUnix int64, limit int) ([]entities.PushOutboxItem, error)
+	// NextAttempt is the earliest next attempt in the outbox; false when it is empty.
+	NextAttempt(ctx context.Context) (int64, bool, error)
 	Delete(ctx context.Context, ids []int64) error
 	Reschedule(ctx context.Context, id int64, nextAttemptAt int64, attempts int) error
 	DeleteOlderThan(ctx context.Context, createdBeforeUnix int64) error

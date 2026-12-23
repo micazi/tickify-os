@@ -37,13 +37,16 @@ type Config struct {
 	// RelayRefreshEvery replaces how often the relay status is checked, delaying
 	// the first check by a random part of it; zero keeps the default.
 	RelayRefreshEvery time.Duration
+	// DBIdleTimeout closes the database connection once it has been unused this
+	// long; the next query reopens it. Zero keeps it open.
+	DBIdleTimeout time.Duration
 	// Server, when set, serves this instance in place of a new one; the
 	// dashboard, origin and proxy settings then come from it.
 	Server *server.Server
 	Logger *logging.Logger
 }
 
-// App owns the SQLite store, watchdog, and HTTP server.
+// App owns the SQLite store, deadline scheduler, and HTTP server.
 type App struct {
 	dataDir        string
 	logger         *logging.Logger
@@ -94,6 +97,8 @@ func newWithAssets(cfg Config, distFS fs.FS) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	store.DB().SetConnMaxIdleTime(cfg.DBIdleTimeout)
 
 	hub := realtime.NewHub()
 
@@ -152,7 +157,7 @@ func newWithAssets(cfg Config, distFS fs.FS) (*App, error) {
 
 	wdCtx, wdCancel := context.WithCancel(context.Background())
 	app.watchdogCancel = wdCancel
-	go app.runWatchdog(wdCtx)
+	go app.runScheduler(wdCtx)
 
 	pushCtx, pushCancel := context.WithCancel(context.Background())
 	sendCtx, sendCancel := context.WithCancel(context.Background())
@@ -236,52 +241,6 @@ func (a *App) CloseContext(ctx context.Context) error {
 		a.closeErr = a.store.Close()
 	})
 	return a.closeErr
-}
-
-func (a *App) runWatchdog(ctx context.Context) {
-	defer close(a.watchdogDone)
-	ticker := time.NewTicker(time.Second)
-	defer ticker.Stop()
-	progressTicks, panics := 0, 0
-	guard := func(step func()) {
-		err := usecases.Recover(step)
-		if err == nil {
-			panics = 0
-			return
-		}
-		panics++
-		_ = usecases.Recover(func() {
-			a.logger.Error(logging.CategoryWatchdog, "watchdog panicked", slog.Any("error", err))
-		})
-		select {
-		case <-ctx.Done():
-		case <-time.After(usecases.PanicDelay(panics)):
-		}
-	}
-	for {
-		select {
-		case <-ticker.C:
-			guard(func() {
-				if err := a.useCases.Decisions.ExpirePending(ctx); err != nil && ctx.Err() == nil {
-					a.logger.Error(logging.CategoryWatchdog, "decision watchdog failed", slog.Any("error", err))
-				}
-			})
-			progressTicks++
-			if progressTicks >= 15 {
-				progressTicks = 0
-				guard(func() {
-					expired, err := a.useCases.Progress.ExpireStale(ctx)
-					if err != nil && ctx.Err() == nil {
-						a.logger.Error(logging.CategoryWatchdog, "progress watchdog failed", slog.Any("error", err))
-					} else if len(expired) > 0 {
-						a.logger.Debug(logging.CategoryWatchdog, "expired stale progress ticks", slog.Int("count", len(expired)))
-					}
-				})
-			}
-		case <-ctx.Done():
-			return
-		}
-	}
 }
 
 // ResetAdminSecurity restores the bootstrap password, clears 2FA, and revokes existing sessions.

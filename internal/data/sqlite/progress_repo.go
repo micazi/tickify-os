@@ -84,15 +84,16 @@ func (r progressRepo) Acknowledge(ctx context.Context, id string, _ time.Time) e
 	return err
 }
 
+// expirableProgress selects the Progress Ticks that inactivity can still fail.
+const expirableProgress = `
+	FROM progress_ticks p
+	LEFT JOIN progress_ticks parent ON parent.tick_id = p.parent_tick_id
+	WHERE p.status = 'ongoing'
+	  AND p.inactivity_timeout_seconds > 0
+	  AND (p.parent_tick_id IS NULL OR parent.status = 'ongoing')`
+
 func (r progressRepo) ListOngoingIDs(ctx context.Context) ([]string, error) {
-	return queryStrings(ctx, r.q, `
-		SELECT p.tick_id
-		FROM progress_ticks p
-		LEFT JOIN progress_ticks parent ON parent.tick_id = p.parent_tick_id
-		WHERE p.status = 'ongoing'
-		  AND p.inactivity_timeout_seconds > 0
-		  AND (p.parent_tick_id IS NULL OR parent.status = 'ongoing')
-	`)
+	return queryStrings(ctx, r.q, `SELECT p.tick_id`+expirableProgress)
 }
 
 func (r progressRepo) RecordEvent(ctx context.Context, tick entities.Tick, now time.Time) (entities.Tick, error) {

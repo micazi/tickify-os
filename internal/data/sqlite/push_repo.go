@@ -110,6 +110,12 @@ func (r pushRepo) Due(ctx context.Context, nowUnix int64, limit int) ([]entities
 	return out, rows.Err()
 }
 
+func (r pushRepo) NextAttempt(ctx context.Context) (int64, bool, error) {
+	var next sql.NullInt64
+	err := r.q.QueryRowContext(ctx, `SELECT MIN(next_attempt_at) FROM push_outbox`).Scan(&next)
+	return next.Int64, next.Valid, err
+}
+
 func (r pushRepo) Delete(ctx context.Context, ids []int64) error {
 	for _, id := range ids {
 		if _, err := r.q.ExecContext(ctx, `DELETE FROM push_outbox WHERE id = ?`, id); err != nil {

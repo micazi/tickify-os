@@ -297,10 +297,24 @@ func (uc *ProgressUseCases) Acknowledge(ctx context.Context, id string) (entitie
 
 // ExpireStale fails ongoing Progress Ticks whose inactivity timeout has elapsed.
 func (uc *ProgressUseCases) ExpireStale(ctx context.Context) ([]entities.Tick, error) {
+	return uc.expire(ctx, func(tx ports.WriteTx) ([]string, error) {
+		return tx.Progress().ListOngoingIDs(ctx)
+	})
+}
+
+// Expire is ExpireStale for the named Progress Ticks only. Each is checked again,
+// so one updated since it was found due stays ongoing.
+func (uc *ProgressUseCases) Expire(ctx context.Context, ids []string) ([]entities.Tick, error) {
+	return uc.expire(ctx, func(ports.WriteTx) ([]string, error) { return ids, nil })
+}
+
+func (uc *ProgressUseCases) expire(ctx context.Context, list func(ports.WriteTx) ([]string, error)) ([]entities.Tick, error) {
 	now := uc.clock()
 	var expired []entities.Tick
 	err := uc.txRunner.Write(ctx, func(tx ports.WriteTx) error {
-		ids, err := tx.Progress().ListOngoingIDs(ctx)
+		// The callback runs again if the database is busy.
+		expired = nil
+		ids, err := list(tx)
 		if err != nil {
 			return err
 		}
@@ -320,11 +334,10 @@ func (uc *ProgressUseCases) ExpireStale(ctx context.Context) ([]entities.Tick, e
 					continue
 				}
 			}
+			// An unreadable time must not keep the others from expiring; the
+			// scheduler reports it.
 			stale, err := ExpireProgress(p, now)
-			if err != nil {
-				return err
-			}
-			if !stale {
+			if err != nil || !stale {
 				continue
 			}
 			t, err = tx.Progress().Update(ctx, t, hash, now)
