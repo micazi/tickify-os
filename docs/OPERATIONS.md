@@ -83,7 +83,7 @@ printf '%s\n' "$restored_data"
 
 1. Stop the current instance and take a verified [backup](#backup-and-restore).
 2. Deploy the newer binary or rebuild the image while preserving the data mount and `SECRET_KEY`.
-3. On startup, Tickify applies forward-only migrations. The current database schema is v5. Compatible versioned databases upgrade in place. An incompatible unversioned development database or a database newer than the running binary is rejected. Preserve a copy if startup reports schema incompatibility.
+3. On startup, Tickify applies forward-only migrations. The current database schema is v7. Compatible versioned databases upgrade in place. An incompatible unversioned development database or a database newer than the running binary is rejected. Preserve a copy if startup reports schema incompatibility.
 4. Check startup logs, health, login, and a known historical Tick before resuming integrations.
 
 To roll back after a migration, restore the pre-upgrade backup into a fresh directory or volume and start the previous binary or image against that restore. Traffic received after the backup is outside that snapshot.
